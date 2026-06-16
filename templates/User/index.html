@@ -1,0 +1,375 @@
+{% extends 'User/base.html' %}
+{% load static %}
+
+{% block title %}首页 - ClothStore 潮流服饰商城{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ================= 1. 顶部焦点轮播区 (Hero) - 高级流光悬浮特效 ================= */
+    /* 动态流光背景动画 */
+    @keyframes gradientFlow {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    /* 右侧图标悬浮动画 */
+    @keyframes floatUp {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        50% { transform: translateY(-20px) rotate(5deg); }
+    }
+    @keyframes floatDown {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        50% { transform: translateY(15px) rotate(-5deg); }
+    }
+    /* 按钮互动放大效果 */
+    .btn-hover-effect:hover {
+        transform: translateY(-5px) scale(1.05);
+        box-shadow: 0 15px 30px rgba(255, 255, 255, 0.4) !important;
+    }
+
+    /* ================= 2. 快捷分类导航 (毛玻璃卡片拟物风 - 精细配色版) ================= */
+    .category-section {
+        display: flex;
+        justify-content: space-between; /* 均分空间 */
+        margin-bottom: 50px;
+        gap: 25px;
+    }
+    .category-item {
+        text-align: center;
+        text-decoration: none;
+        color: #2d3436;
+        flex: 1; /* 每个卡片平分宽度 */
+
+        /* 通用：毛玻璃基础效果和结构 */
+        backdrop-filter: blur(15px); /* 背景模糊产生毛玻璃感 */
+        -webkit-backdrop-filter: blur(15px);
+        border: 1px solid rgba(255, 255, 255, 0.8); /* 极细边框 */
+        border-radius: 25px;
+        padding: 25px 15px;
+        box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.15), 0 10px 30px rgba(0,0,0,0.03); /* 轻微阴影和内发光 */
+
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Q弹动画 */
+    }
+
+    /* --- 【核心修复】为不同类别的毛玻璃卡片加点特定颜色 --- */
+    /* 男装蓝色卡片 */
+    .cat-blue-card {
+        background: rgba(14, 165, 233, 0.15); /* 淡蓝色毛玻璃 */
+        border-color: rgba(14, 165, 233, 0.3);
+    }
+    /* 女装粉色卡片 */
+    .cat-pink-card {
+        background: rgba(236, 72, 153, 0.15); /* 淡粉色毛玻璃 */
+        border-color: rgba(236, 72, 153, 0.3);
+    }
+    /* 鞋卡片 */
+    .cat-orange-card {
+        background: rgba(249, 115, 22, 0.15); /* 淡橙色毛玻璃 */
+        border-color: rgba(249, 115, 22, 0.3);
+    }
+    /* 配饰卡片 */
+    .cat-purple-card {
+        background: rgba(168, 85, 247, 0.15); /* 淡紫色毛玻璃 */
+        border-color: rgba(168, 85, 247, 0.3);
+    }
+
+    /* --- 通用：毛玻璃卡片悬停效果 --- */
+    .category-item:hover {
+        transform: translateY(-12px); /* 整个卡片浮起 */
+        box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.25), 0 15px 35px rgba(0,0,0,0.08);
+        border-color: #ffffff;
+    }
+
+    /* --- 精细化的悬停颜色变化 --- */
+    .cat-blue-card:hover { background: rgba(14, 165, 233, 0.85); } /* 蓝色卡片悬停变亮 */
+    .cat-pink-card:hover { background: rgba(236, 72, 153, 0.85); } /* 粉色卡片悬停变亮 */
+    .cat-orange-card:hover { background: rgba(249, 115, 22, 0.85); } /* 橙色卡片悬停变亮 */
+    .cat-purple-card:hover { background: rgba(168, 85, 247, 0.85); } /* 紫色卡片悬停变亮 */
+
+    .category-icon {
+        width: 70px;
+        height: 70px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        margin-bottom: 15px;
+        box-shadow: 0 8px 15px rgba(0,0,0,0.05);
+        transition: all 0.3s;
+    }
+    /* 在卡片悬停时，图标颜色变成白色 */
+    .category-item:hover .category-icon {
+        transform: scale(1.1) rotate(5deg);
+        color: white;
+    }
+    .category-item span {
+        font-weight: 800;
+        font-size: 16px;
+        color: #2d3436;
+    }
+
+    /* 保留分类图标的默认主题色 */
+    .cat-blue { color: #0ea5e9; background: #e0f2fe; }
+    .cat-blue-card:hover .cat-blue { background: #0ea5e9; }
+
+    .cat-pink { color: #ec4899; background: #fce7f3; }
+    .cat-pink-card:hover .cat-pink { background: #ec4899; }
+
+    .cat-orange { color: #f97316; background: #ffedd5; }
+    .cat-orange-card:hover .cat-orange { background: #f97316; }
+
+    .cat-purple { color: #a855f7; background: #f3e8ff; }
+    .cat-purple-card:hover .cat-purple { background: #a855f7; }
+
+    /* ================= 3. 商品瀑布流网格 (Products) ================= */
+    .section-title {
+        font-size: 28px;
+        margin-bottom: 30px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .section-title::after {
+        content: "";
+        flex: 1;
+        height: 2px;
+        background: #f1f2f6;
+    }
+
+    .product-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 30px;
+        margin-bottom: 60px;
+    }
+
+    .product-card {
+        background: white;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.03);
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        position: relative;
+    }
+    .product-card:hover { transform: translateY(-12px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); }
+
+    .product-img-wrapper {
+        width: 100%;
+        height: 300px;
+        overflow: hidden;
+        background: #f1f2f6;
+    }
+    .product-img-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.5s;
+    }
+    .product-card:hover img { transform: scale(1.1); }
+
+    .product-info { padding: 20px; }
+    .product-tag {
+        font-size: 11px;
+        background: #f1f2f6;
+        padding: 3px 8px;
+        border-radius: 5px;
+        color: #747d8c;
+    }
+    .product-name { font-size: 17px; font-weight: bold; margin: 15px 0 15px; color: #2d3436; }
+    .product-price { font-size: 20px; color: #ff6b81; font-weight: 800; padding-right: 45px; }
+
+    .add-cart-btn {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        width: 40px;
+        height: 40px;
+        background: #2d3436;
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+    .add-cart-btn:hover { background: #ff6b81; transform: scale(1.1); }
+
+    /* ================= 4. 商家入驻引导 (Merchant CTA) ================= */
+    .merchant-banner {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 25px;
+        padding: 50px;
+        color: white;
+        text-align: center;
+        margin-top: 40px;
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+    }
+    .merchant-banner h2 { font-size: 32px; margin-bottom: 15px; }
+    .merchant-banner p { margin-bottom: 25px; opacity: 0.9; }
+    .btn-white {
+        background: white;
+        color: #667eea;
+        padding: 12px 30px;
+        border-radius: 50px;
+        text-decoration: none;
+        font-weight: bold;
+        transition: 0.3s;
+        display: inline-block;
+    }
+    .btn-white:hover { transform: scale(1.1); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+    <section class="hero-section" style="
+        position: relative;
+        /* 绝美的紫、粉、橙、红多色流光渐变 */
+        background: linear-gradient(-45deg, #7e22ce, #ec4899, #f43f5e, #f97316);
+        background-size: 300% 300%;
+        animation: gradientFlow 12s ease infinite;
+        border-radius: 30px;
+        padding: 60px;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 40px;
+        overflow: hidden;
+        box-shadow: 0 20px 50px rgba(236, 72, 153, 0.25);
+    ">
+        <div style="position: absolute; width: 400px; height: 400px; background: rgba(255,255,255,0.15); border-radius: 50%; top: -100px; left: -100px; filter: blur(40px);"></div>
+        <div style="position: absolute; width: 300px; height: 300px; background: rgba(252, 211, 77, 0.2); border-radius: 50%; bottom: -50px; right: 20%; filter: blur(50px);"></div>
+
+        <div style="
+            position: relative;
+            z-index: 2;
+            max-width: 55%;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 24px;
+            padding: 45px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        ">
+            <h1 style="font-size: 46px; font-weight: 900; margin-bottom: 20px; line-height: 1.25; letter-spacing: 1px; text-shadow: 0 4px 15px rgba(0,0,0,0.1);">2026 春季焕新<br>潮流穿搭 灵感不设限</h1>
+            <p style="font-size: 18px; margin-bottom: 35px; opacity: 0.95; line-height: 1.6;">全场新品首发，限时满 ¥299 减 ¥50，快来挑选你的专属风格。</p>
+            <a href="{% url 'user:index' %}?new=1" class="shop-now-btn btn-hover-effect" style="
+                display: inline-flex; align-items: center; gap: 8px;
+                background: white; color: #ec4899; padding: 16px 35px;
+                border-radius: 50px; font-weight: 900; font-size: 18px;
+                box-shadow: 0 10px 20px rgba(0,0,0,0.1); text-decoration: none; transition: 0.3s;
+            ">立即选购 <i class="fa-solid fa-arrow-right"></i></a>
+        </div>
+
+        <div style="position: relative; width: 40%; height: 250px; z-index: 2; display: flex; justify-content: center; align-items: center;">
+
+            <i class="fa-solid fa-bag-shopping" style="font-size: 180px; color: rgba(255,255,255,0.95); filter: drop-shadow(0 20px 30px rgba(0,0,0,0.2)); animation: floatUp 5s ease-in-out infinite;"></i>
+
+            <div style="position: absolute; top: 0px; right: 15%; background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); padding: 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.4); animation: floatDown 4s ease-in-out infinite 1s; box-shadow: 0 10px 20px rgba(0,0,0,0.1);">
+                <i class="fa-solid fa-tags" style="font-size: 40px; color: #fde047; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.1));"></i>
+            </div>
+
+            <div style="position: absolute; bottom: 15px; left: 10%; background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); padding: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.4); animation: floatUp 4.5s ease-in-out infinite 0.5s; box-shadow: 0 10px 20px rgba(0,0,0,0.1);">
+                <i class="fa-solid fa-star" style="font-size: 35px; color: #67e8f9; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.1));"></i>
+            </div>
+        </div>
+    </section>
+
+    <section class="category-section">
+        <a href="{% url 'user:index' %}?category=男装" class="category-item cat-blue-card">
+            <div class="category-icon cat-blue"><i class="fa-solid fa-shirt"></i></div>
+            <span>男装系列</span>
+        </a>
+        <a href="{% url 'user:index' %}?category=女装" class="category-item cat-pink-card">
+            <div class="category-icon cat-pink"><i class="fa-solid fa-person-dress"></i></div>
+            <span>魅力女装</span>
+        </a>
+        <a href="{% url 'user:index' %}?category=鞋" class="category-item cat-orange-card">
+            <div class="category-icon cat-orange"><i class="fa-solid fa-shoe-prints"></i></div>
+            <span>潮鞋鞋靴</span>
+        </a>
+        <a href="{% url 'user:index' %}?category=配饰" class="category-item cat-purple-card">
+            <div class="category-icon cat-purple"><i class="fa-solid fa-gem"></i></div>
+            <span>精美配饰</span>
+        </a>
+    </section>
+
+    <h2 id="product-section" class="section-title">
+        {{ section_title }}
+        <span style="font-size: 16px; color: #a4b0be; margin-left: 10px; font-weight: normal;">{{ section_subtitle }}</span>
+    </h2>
+
+    <section class="product-grid">
+        {% if products %}
+            {% for product in products %}
+            <div class="product-card">
+                <a href="{% url 'user:product_detail' product.id %}" class="product-img-wrapper" style="display: block;">
+                    <img src="{{ product.main_image.url }}" alt="{{ product.name }}">
+                </a>
+
+                <div class="product-info">
+                    <span class="product-tag"><i class="fa-solid fa-store"></i> {{ product.shop.name }}</span>
+                    <p class="product-name" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ product.name }}">
+                        {{ product.name }}
+                    </p>
+                    <p class="product-price">
+                        <span style="font-size: 13px; color: #a4b0be; font-weight: normal;">起售价</span>
+                        ¥ {{ product.min_price|default:"0.00"|floatformat:"2" }}
+                    </p>
+                </div>
+
+                <a href="{% url 'user:product_detail' product.id %}" class="add-cart-btn" title="选择颜色尺码" style="text-decoration: none;">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                </a>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 80px 20px; background: white; border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.02);">
+                <i class="fa-solid fa-box-open" style="font-size: 60px; color: #dfe6e9; margin-bottom: 20px;"></i>
+                <h3 style="color: #2d3436; margin-bottom: 10px;">暂时没有找到符合条件的商品哦~</h3>
+                <p style="color: #636e72;">可以换个搜索词，或者去其他分类看看！</p>
+                <a href="{% url 'user:index' %}#product-section" style="display: inline-block; margin-top: 20px; padding: 10px 25px; background: #2d3436; color: white; border-radius: 50px; text-decoration: none;">返回所有单品</a>
+            </div>
+        {% endif %}
+    </section>
+
+    {% if request.user.role == 0 or not request.user.is_authenticated %}
+    <section class="merchant-banner">
+        <h2>开启您的时尚事业</h2>
+        <p>拥有优质货源？加入我们的多商家入驻平台，让全世界看到您的设计。</p>
+        <a href="{% url 'user:apply_shop' %}" class="btn-white">免费开店入驻 <i class="fa-solid fa-rocket"></i></a>
+    </section>
+    {% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 平滑滚动定位算法
+    document.addEventListener("DOMContentLoaded", function() {
+        const urlParams = new URLSearchParams(window.location.search);
+
+        if (urlParams.has('q') || urlParams.has('category') || urlParams.has('new')) {
+            const productSection = document.getElementById('product-section');
+
+            if (productSection) {
+                const headerOffset = 100;
+                const elementPosition = productSection.getBoundingClientRect().top;
+                const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
+
+                window.scrollTo({
+                    top: offsetPosition,
+                    behavior: "smooth"
+                });
+            }
+        }
+    });
+</script>
+{% endblock %}

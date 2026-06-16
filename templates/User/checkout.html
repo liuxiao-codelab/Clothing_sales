@@ -1,0 +1,181 @@
+{% extends 'User/base.html' %}
+
+{% block title %}确认订单 - ClothStore{% endblock %}
+
+{% block extra_css %}
+<style>
+    .checkout-wrapper { max-width: 1100px; margin: 40px auto; padding: 0 20px; display: grid; grid-template-columns: 2fr 1fr; gap: 30px; align-items: start; }
+    
+    .checkout-panel { background: white; border-radius: 20px; padding: 35px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+    .panel-title { font-size: 20px; color: #1e293b; font-weight: 900; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 2px solid #f1f5f9; display: flex; align-items: center; gap: 10px; }
+    
+    /* 地址选择卡片 */
+    .address-card { display: flex; gap: 15px; align-items: flex-start; padding: 20px; border: 2px solid #e2e8f0; border-radius: 15px; margin-bottom: 15px; cursor: pointer; transition: 0.3s; }
+    .address-card:hover { border-color: #a1c4fd; background: #f8fafc; }
+    .address-card input[type="radio"] { margin-top: 5px; transform: scale(1.3); accent-color: #4318FF; }
+    .address-card.selected { border-color: #4318FF; background: #f0f4ff; box-shadow: 0 5px 15px rgba(67, 24, 255, 0.1); }
+    .addr-name { font-size: 16px; font-weight: bold; color: #1e293b; margin-bottom: 5px; }
+    .addr-detail { font-size: 14px; color: #64748b; margin: 0; }
+    .addr-badge { background: #fee2e2; color: #ef4444; font-size: 12px; padding: 2px 8px; border-radius: 5px; margin-left: 10px; }
+
+    /* 商品清单清单 */
+    .item-summary { display: flex; gap: 20px; padding: 20px; background: #f8fafc; border-radius: 15px; margin-bottom: 15px; }
+    .item-img { width: 90px; height: 90px; border-radius: 10px; object-fit: cover; }
+    .item-info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .item-title { font-size: 16px; font-weight: bold; color: #1e293b; margin: 0; }
+    .item-sku { font-size: 13px; color: #64748b; background: #e2e8f0; padding: 4px 10px; border-radius: 6px; display: inline-block; align-self: flex-start; }
+    .item-price { font-size: 18px; color: #e11d48; font-weight: 900; text-align: right; }
+
+    /* 支付方式 */
+    .payment-methods { display: flex; gap: 15px; }
+    .pay-method { flex: 1; border: 2px solid #e2e8f0; border-radius: 15px; padding: 20px; text-align: center; cursor: pointer; transition: 0.3s; font-weight: bold; }
+    .pay-method i { font-size: 28px; margin-bottom: 10px; display: block; }
+    .pay-wechat { color: #07c160; }
+    .pay-wechat.selected { border-color: #07c160; background: #f6ffed; box-shadow: 0 5px 15px rgba(7, 193, 96, 0.15); }
+    .pay-alipay { color: #1677ff; }
+    .pay-alipay.selected { border-color: #1677ff; background: #e6f4ff; box-shadow: 0 5px 15px rgba(22, 119, 255, 0.15); }
+
+    /* 右侧结算侧边栏 */
+    .summary-panel { position: sticky; top: 30px; }
+    .bill-row { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 15px; color: #64748b; }
+    .bill-total { border-top: 2px dashed #e2e8f0; padding-top: 20px; margin-top: 10px; font-size: 18px; color: #1e293b; font-weight: bold; }
+    .bill-total span { color: #e11d48; font-size: 28px; font-weight: 900; }
+    
+    .btn-pay { width: 100%; padding: 18px; background: linear-gradient(135deg, #ff6b81 0%, #ff4757 100%); color: white; border: none; border-radius: 12px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 25px; box-shadow: 0 8px 25px rgba(255, 71, 87, 0.4); transition: 0.3s; }
+    .btn-pay:hover { transform: translateY(-3px); }
+    .btn-pay:disabled { background: #cbd5e1; box-shadow: none; cursor: not-allowed; transform: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="checkout-wrapper">
+    
+    <div class="main-column">
+        <div class="checkout-panel" style="margin-bottom: 30px;">
+            <h3 class="panel-title"><i class="fa-solid fa-location-dot" style="color: #4318FF;"></i> 选择收货地址</h3>
+            
+            {% if addresses %}
+                <div class="address-list">
+                    {% for addr in addresses %}
+                    <label class="address-card {% if addr.is_default %}selected{% endif %}" onclick="selectAddress(this)">
+                        <input type="radio" name="address_id" value="{{ addr.id }}" {% if addr.is_default %}checked{% endif %}>
+                        <div>
+                            <div class="addr-name">
+                                {{ addr.receiver_name }} {{ addr.receiver_phone }}
+                                {% if addr.is_default %}<span class="addr-badge">默认</span>{% endif %}
+                            </div>
+                            <p class="addr-detail">{{ addr.province }} {{ addr.city }} {{ addr.district }} {{ addr.detail_address }}</p>
+                        </div>
+                    </label>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div style="text-align: center; padding: 30px; background: #f8fafc; border-radius: 15px; border: 2px dashed #cbd5e1;">
+                    <i class="fa-solid fa-truck-fast" style="font-size: 40px; color: #94a3b8; margin-bottom: 15px;"></i>
+                    <p style="color: #475569; font-weight: bold;">您还没有添加过收货地址</p>
+                    <a href="{% url 'user:profile' %}" style="display: inline-block; margin-top: 10px; background: #1e293b; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none;">前往个人中心添加</a>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="checkout-panel">
+            <h3 class="panel-title"><i class="fa-solid fa-wallet" style="color: #10b981;"></i> 选择支付方式</h3>
+            <div class="payment-methods">
+                <div class="pay-method pay-wechat selected" onclick="selectPayment(this)">
+                    <i class="fa-brands fa-weixin"></i>微信支付
+                </div>
+                <div class="pay-method pay-alipay" onclick="selectPayment(this)">
+                    <i class="fa-brands fa-alipay"></i>支付宝
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="checkout-panel summary-panel">
+        <h3 class="panel-title"><i class="fa-solid fa-receipt"></i> 订单详情</h3>
+        
+        {% for item in checkout_items %}
+        <div class="item-summary">
+            <img src="{% if item.sku.image %}{{ item.sku.image.url }}{% else %}{{ item.sku.product.main_image.url }}{% endif %}" class="item-img" alt="商品图">
+            <div class="item-info">
+                <p class="item-title">{{ item.sku.product.name }}</p>
+                <span class="item-sku"><i class="fa-solid fa-store"></i> {{ item.sku.product.shop.name }} | {{ item.sku.color }} / {{ item.sku.size }}</span>
+                <div style="display: flex; justify-content: space-between; width: 100%; align-items: flex-end;">
+                    <span style="color: #64748b;">x {{ item.quantity }}</span>
+                    <span class="item-price">¥ {{ item.sku.price }}</span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="bill-row">
+            <span>商品总价</span>
+            <span>¥ {{ total_amount|floatformat:"2" }}</span>
+        </div>
+        <div class="bill-row">
+            <span>运费</span>
+            <span style="color: #10b981;">免邮</span>
+        </div>
+        
+        <div class="bill-row bill-total">
+            <span>应付总额：</span>
+            <span>¥ {{ total_amount|floatformat:"2" }}</span>
+        </div>
+
+        <button type="button" class="btn-pay" {% if not addresses %}disabled{% endif %} onclick="mockPay()">
+            {% if not addresses %}请先添加收货地址{% else %}立即安全支付{% endif %}
+        </button>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<form id="realPayForm" method="post" action="{% url 'user:create_order' %}" style="display: none;">
+    {% csrf_token %}
+    <input type="hidden" name="address_id" id="formAddressId" value="">
+
+    {% for item in checkout_items %}
+        {% if item.cart_item_id %}
+            <input type="hidden" name="cart_item_ids" value="{{ item.cart_item_id }}">
+        {% else %}
+            <input type="hidden" name="sku_id" value="{{ item.sku.id }}">
+            <input type="hidden" name="quantity" value="{{ item.quantity }}">
+        {% endif %}
+    {% endfor %}
+</form>
+
+<script>
+    function selectAddress(element) {
+        document.querySelectorAll('.address-card').forEach(card => card.classList.remove('selected'));
+        element.classList.add('selected');
+        element.querySelector('input').checked = true;
+    }
+
+    function selectPayment(element) {
+        document.querySelectorAll('.pay-method').forEach(btn => btn.classList.remove('selected'));
+        element.classList.add('selected');
+    }
+
+    // 【核心修改】：替换掉原来的假弹窗，变成真实的表单提交！
+    function mockPay() {
+        const selectedAddress = document.querySelector('input[name="address_id"]:checked');
+        if (!selectedAddress) {
+            alert("请必须选择一个收货地址！");
+            return;
+        }
+
+        // 视觉上的支付模拟反馈
+        const btn = document.querySelector('.btn-pay');
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 正在安全支付中...';
+        btn.disabled = true;
+
+        // 将选中的地址ID赋给隐藏表单，并提交到后端扣除库存
+        document.getElementById('formAddressId').value = selectedAddress.value;
+
+        setTimeout(() => {
+            document.getElementById('realPayForm').submit();
+        }, 800); // 故意延迟 0.8 秒，营造出真实支付处理的质感
+    }
+</script>
+{% endblock %}

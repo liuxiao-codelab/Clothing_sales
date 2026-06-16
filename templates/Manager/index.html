@@ -1,0 +1,209 @@
+{% extends 'Manager/base.html' %}
+
+{% block title %}平台大盘 - 管理中心{% endblock %}
+{% block page_title %}平台经营数据大盘{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ================= 1. 核心指标数据卡片区 (2-2-1布局) ================= */
+    .admin-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr); /* 【核心修改】：强制 2 列布局 */
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+
+    .admin-card {
+        background: white;
+        border-radius: 20px;
+        padding: 25px 20px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        border: 1px solid #f1f5f9;
+        position: relative;
+        overflow: hidden;
+        transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .admin-card:hover { transform: translateY(-8px); box-shadow: 0 15px 30px rgba(0, 0, 0, 0.05); border-color: #cbd5e1;}
+
+    /* 【核心新增】：让最后一行单独的卡片横跨整行，完美对称不留白 */
+    .full-width-card {
+        grid-column: 1 / -1;
+    }
+
+    /* 卡片右上角的朦胧大图标 */
+    .bg-icon {
+        position: absolute; right: -15px; bottom: -20px;
+        font-size: 90px; opacity: 0.04; transition: 0.4s; z-index: 0;
+    }
+    .admin-card:hover .bg-icon { transform: scale(1.1) rotate(-10deg); opacity: 0.08; }
+
+    .card-info { z-index: 1; position: relative; }
+    .card-info h4 { font-size: 14px; color: #64748b; margin-bottom: 10px; font-weight: bold; }
+    .card-info .number { font-size: 32px; font-weight: 900; color: #1e293b; letter-spacing: -1px; }
+
+    /* 专属的流水高亮卡片 */
+    .revenue-card { background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%); color: white; border: none; box-shadow: 0 10px 25px rgba(67, 24, 255, 0.25); }
+    .revenue-card h4 { color: rgba(255,255,255,0.8); }
+    .revenue-card .number { color: white; }
+    .revenue-card .bg-icon { opacity: 0.1; color: white; }
+
+    .text-danger { color: #ef4444 !important; }
+
+    /* ================= 2. 数据可视化图表区 ================= */
+    .charts-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr; /* 分左右两栏图表 */
+        gap: 25px;
+        margin-bottom: 30px;
+    }
+    .chart-box {
+        background: white; border-radius: 20px; padding: 25px;
+        border: 1px solid #f1f5f9; box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+    }
+    .chart-title { font-size: 16px; font-weight: bold; color: #1e293b; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+    .chart-container { width: 100%; height: 320px; }
+
+    /* ================= 3. 底部快捷操作区 ================= */
+    .quick-actions { background: white; border-radius: 20px; padding: 25px; border: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 15px rgba(0,0,0,0.02);}
+    .quick-info h3 { font-size: 18px; color: #1e293b; margin-bottom: 8px; }
+    .quick-info p { color: #64748b; font-size: 14px;}
+    .action-btn {
+        display: inline-flex; align-items: center; gap: 8px; background: #38bdf8; color: white; padding: 12px 25px;
+        border-radius: 12px; text-decoration: none; font-weight: bold; transition: 0.3s; box-shadow: 0 4px 15px rgba(56,189,248,0.3);
+    }
+    .action-btn:hover { background: #0284c7; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(56,189,248,0.4);}
+</style>
+{% endblock %}
+
+{% block content %}
+
+    <div class="admin-grid">
+        <div class="admin-card revenue-card">
+            <i class="fa-solid fa-sack-dollar bg-icon"></i>
+            <div class="card-info">
+                <h4>全平台总流水 (元)</h4>
+                <div class="number">¥{{ total_revenue|floatformat:"2" }}</div>
+            </div>
+        </div>
+
+        <div class="admin-card">
+            <i class="fa-solid fa-boxes-stacked bg-icon" style="color: #a855f7;"></i>
+            <div class="card-info">
+                <h4>平台总订单数</h4>
+                <div class="number" style="color: #a855f7;">{{ total_orders }}</div>
+            </div>
+        </div>
+
+        <div class="admin-card">
+            <i class="fa-solid fa-store bg-icon" style="color: #0ea5e9;"></i>
+            <div class="card-info">
+                <h4>正常营业商家</h4>
+                <div class="number" style="color: #0ea5e9;">{{ active_shops_count }}</div>
+            </div>
+        </div>
+
+        <div class="admin-card">
+            <i class="fa-solid fa-users bg-icon" style="color: #22c55e;"></i>
+            <div class="card-info">
+                <h4>注册买家总量</h4>
+                <div class="number" style="color: #22c55e;">{{ buyers_count }}</div>
+            </div>
+        </div>
+
+        <div class="admin-card full-width-card" style="border-left: 4px solid #ef4444;">
+            <i class="fa-solid fa-stamp bg-icon" style="color: #ef4444;"></i>
+            <div class="card-info">
+                <h4>待审批入驻申请</h4>
+                <div class="number {% if pending_shops_count > 0 %}text-danger{% endif %}">
+                    {{ pending_shops_count }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="chart-box">
+            <div class="chart-title"><i class="fa-solid fa-chart-pie" style="color: #38bdf8;"></i> 全局订单状态分布占比</div>
+            <div id="orderStatusChart" class="chart-container"></div>
+        </div>
+
+        <div class="chart-box">
+            <div class="chart-title"><i class="fa-solid fa-clover" style="color: #a855f7;"></i> 平台商家生态圈结构</div>
+            <div id="shopStatusChart" class="chart-container"></div>
+        </div>
+    </div>
+
+    <div class="quick-actions">
+        <div class="quick-info">
+            <h3><i class="fa-solid fa-bolt" style="color: #f59e0b;"></i> 事务处理中心</h3>
+            <p>当前有 <strong class="text-danger">{{ pending_shops_count }}</strong> 个商家正在等待您的入驻审批，请尽快处理以免影响商家经营体验。</p>
+        </div>
+        <a href="{% url 'manager:shop_audit' %}" class="action-btn"><i class="fa-solid fa-list-check"></i> 前往处理入驻审批</a>
+    </div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // 解析后端传来的 JSON 数据
+        const orderData = JSON.parse('{{ chart_order_data|safe }}');
+        const shopData = JSON.parse('{{ chart_shop_data|safe }}');
+
+        /* ==================== 1. 渲染订单状态环形图 ==================== */
+        const orderChart = echarts.init(document.getElementById('orderStatusChart'));
+        const orderOption = {
+            tooltip: { trigger: 'item', formatter: '{a} <br/>{b}: {c} 单 ({d}%)' },
+            legend: { top: 'bottom', icon: 'circle', textStyle: { color: '#64748b' } },
+            color: ['#facc15', '#60a5fa', '#a78bfa', '#4ade80', '#f87171'], // 对应待支付、待发、已发、完成、取消的颜色
+            series: [
+                {
+                    name: '订单状态',
+                    type: 'pie',
+                    radius: ['45%', '70%'], // 设置内外半径变成环形图
+                    avoidLabelOverlap: false,
+                    itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+                    label: { show: false, position: 'center' },
+                    emphasis: {
+                        label: { show: true, fontSize: 18, fontWeight: 'bold', color: '#1e293b' }
+                    },
+                    labelLine: { show: false },
+                    data: orderData.length > 0 ? orderData : [{name: '暂无数据', value: 0}]
+                }
+            ]
+        };
+        orderChart.setOption(orderOption);
+
+        /* ==================== 2. 渲染商家生态玫瑰图 ==================== */
+        const shopChart = echarts.init(document.getElementById('shopStatusChart'));
+        const shopOption = {
+            tooltip: { trigger: 'item', formatter: '{a} <br/>{b} : {c} 家 ({d}%)' },
+            legend: { top: 'bottom', icon: 'circle', textStyle: { color: '#64748b' } },
+            color: ['#0ea5e9', '#ef4444', '#f59e0b', '#94a3b8'], // 营业、封禁、待审、驳回
+            series: [
+                {
+                    name: '店铺生态',
+                    type: 'pie',
+                    radius: [20, 110],
+                    center: ['50%', '45%'],
+                    roseType: 'area', // 开启南丁格尔玫瑰图模式
+                    itemStyle: { borderRadius: 8 },
+                    data: shopData.length > 0 ? shopData : [{name: '暂无数据', value: 0}]
+                }
+            ]
+        };
+        shopChart.setOption(shopOption);
+
+        // 监听浏览器窗口大小变化，自适应重绘图表大小
+        window.addEventListener('resize', function() {
+            orderChart.resize();
+            shopChart.resize();
+        });
+    });
+</script>
+{% endblock %}

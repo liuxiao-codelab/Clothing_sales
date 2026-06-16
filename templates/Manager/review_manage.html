@@ -1,0 +1,171 @@
+{% extends 'Manager/base.html' %}
+
+{% block page_title %}全平台评价监控{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ================= 搜索过滤栏 ================= */
+    .filter-toolbar {
+        width: 100%; background: white; border-radius: 16px; padding: 20px 25px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.02); margin-bottom: 35px;
+        display: flex; gap: 15px; align-items: center; border: 1px solid #e2e8f0;
+    }
+    .filter-input {
+        flex: 1; padding: 12px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; transition: 0.3s;
+    }
+    .filter-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+    .filter-select { width: 180px; padding: 12px 15px; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; }
+    
+    .btn-search { background: #1e293b; color: white; border: none; padding: 12px 25px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+    .btn-search:hover { background: #334155; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    
+    .btn-reset {
+        background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; padding: 11px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-reset:hover { background: #e2e8f0; color: #334155; }
+
+    /* ================= 评论卡片布局 ================= */
+    .review-grid {
+        display: flex; flex-direction: column; gap: 20px;
+    }
+    
+    .review-card {
+        background: white; border-radius: 16px; border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.02); display: flex; overflow: hidden;
+        transition: 0.3s; position: relative;
+    }
+    .review-card:hover { box-shadow: 0 10px 25px rgba(0,0,0,0.06); }
+    
+    /* 屏蔽状态特殊样式 */
+    .review-card.hidden-status { background: #fef2f2; border-color: #fecaca; }
+    .hidden-badge { 
+        position: absolute; top: 15px; right: 15px; background: #ef4444; color: white;
+        padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold;
+    }
+
+    /* 左侧：用户信息与评分 */
+    .review-left {
+        width: 250px; padding: 25px; background: #f8fafc; border-right: 1px solid #e2e8f0;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .review-card.hidden-status .review-left { background: #fee2e2; border-right-color: #fecaca; }
+    
+    .user-info { display: flex; align-items: center; gap: 10px; font-weight: bold; color: #1e293b; }
+    .user-avatar { width: 40px; height: 40px; border-radius: 50%; background: #cbd5e1; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; }
+    .stars { color: #facc15; font-size: 14px; letter-spacing: 2px; }
+    .post-time { font-size: 12px; color: #94a3b8; }
+
+    /* 中间：评价内容与关联商品 */
+    .review-middle {
+        flex: 1; padding: 25px; display: flex; flex-direction: column; gap: 15px;
+    }
+    .review-content { font-size: 15px; color: #334155; line-height: 1.6; }
+    
+    /* 商家回复区 */
+    .merchant-reply {
+        background: #f1f5f9; border-left: 4px solid #38bdf8; padding: 15px; border-radius: 0 8px 8px 0;
+        font-size: 14px; color: #475569;
+    }
+    .review-card.hidden-status .merchant-reply { background: #f8fafc; opacity: 0.8; }
+    
+    .product-meta {
+        display: flex; align-items: center; gap: 10px; font-size: 13px; color: #64748b;
+        background: #f8fafc; padding: 10px 15px; border-radius: 8px; margin-top: auto;
+    }
+    .product-img-mini { width: 30px; height: 30px; border-radius: 4px; object-fit: cover; }
+
+    /* 右侧：操作区 */
+    .review-right {
+        width: 180px; padding: 25px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 1px dashed #e2e8f0;
+    }
+    .btn-hide { background: #fee2e2; color: #ef4444; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;}
+    .btn-hide:hover { background: #ef4444; color: white; }
+    
+    .btn-restore { background: #dcfce7; color: #16a34a; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;}
+    .btn-restore:hover { background: #16a34a; color: white; }
+</style>
+{% endblock %}
+
+{% block content %}
+<form class="filter-toolbar" method="GET" action="{% url 'manager:review_manage' %}">
+    <i class="fa-solid fa-comments" style="color: #94a3b8; font-size: 18px;"></i>
+    <input type="text" name="keyword" class="filter-input" placeholder="检索评价内容 / 用户名 / 商品 / 店铺..." value="{{ keyword }}">
+    
+    <select name="status" class="filter-select">
+        <option value="">-- 所有状态 --</option>
+        <option value="visible" {% if status_filter == 'visible' %}selected{% endif %}>正常显示</option>
+        <option value="hidden" {% if status_filter == 'hidden' %}selected{% endif %}>已被屏蔽</option>
+    </select>
+    
+    <button type="submit" class="btn-search">检索评价</button>
+    <a href="{% url 'manager:review_manage' %}" class="btn-reset">
+        <i class="fa-solid fa-rotate-right"></i> 重置
+    </a>
+</form>
+
+{% if reviews %}
+    <div class="review-grid">
+        {% for review in reviews %}
+        <div class="review-card {% if not review.is_visible %}hidden-status{% endif %}">
+            
+            {% if not review.is_visible %}
+                <div class="hidden-badge"><i class="fa-solid fa-eye-slash"></i> 已屏蔽 (用户不可见)</div>
+            {% endif %}
+
+            <div class="review-left">
+                <div class="user-info">
+                    <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
+                    {{ review.user.username }}
+                </div>
+                <div class="stars">
+                    <i class="fa-solid fa-star"></i> {{ review.rating }} 分
+                </div>
+                <div class="post-time"><i class="fa-regular fa-clock"></i> {{ review.created_at|date:"Y-m-d H:i" }}</div>
+            </div>
+
+            <div class="review-middle">
+                <div class="review-content">
+                    "{{ review.content }}"
+                </div>
+
+                {% if review.reply_content %}
+                <div class="merchant-reply">
+                    <strong><i class="fa-solid fa-reply"></i> 商家回复 ({{ review.reply_at|date:"Y-m-d" }}):</strong><br>
+                    {{ review.reply_content }}
+                </div>
+                {% endif %}
+
+                <div class="product-meta">
+                    <img src="{{ review.product.main_image.url }}" class="product-img-mini" alt="product">
+                    <span>商品: <strong>{{ review.product.name }}</strong></span>
+                    <span style="margin-left: 15px; border-left: 1px solid #cbd5e1; padding-left: 15px;">
+                        店铺: <i class="fa-solid fa-store" style="color:#94a3b8;"></i> {{ review.product.shop.name }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="review-right">
+                <form action="{% url 'manager:toggle_review_visibility' review.id %}" method="POST" style="width: 100%; margin:0;">
+                    {% csrf_token %}
+                    {% if review.is_visible %}
+                        <button type="submit" class="btn-hide" onclick="return confirm('确定要屏蔽该条评价吗？屏蔽后买家和商家均不可见。')">
+                            <i class="fa-solid fa-eye-slash"></i> 违规屏蔽
+                        </button>
+                    {% else %}
+                        <button type="submit" class="btn-restore" onclick="return confirm('确定要恢复显示该评价吗？')">
+                            <i class="fa-solid fa-eye"></i> 恢复显示
+                        </button>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div style="text-align: center; padding: 60px 0; background: white; border-radius: 16px; border: 1px solid #e2e8f0;">
+        <i class="fa-solid fa-comment-slash" style="font-size: 50px; color: #cbd5e1; margin-bottom: 15px;"></i>
+        <h3 style="color: #475569; margin-bottom: 5px;">暂无相关的评价数据</h3>
+        <p style="color: #94a3b8;">可能是暂无人评价，或者已被全部清理。</p>
+    </div>
+{% endif %}
+{% endblock %}

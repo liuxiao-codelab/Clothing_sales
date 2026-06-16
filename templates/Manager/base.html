@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}平台总控制台 - ClothStore{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* ================= 1. 全局与基础重置 ================= */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f4f7fe;
+            color: #334155;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* ================= 2. 现代深邃侧边栏 ================= */
+        .admin-sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+            color: #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            box-shadow: 4px 0 25px rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-header {
+            height: 90px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .sidebar-header h2 {
+            font-size: 22px; font-weight: 900; color: #ffffff;
+            letter-spacing: 1.5px; display: flex; align-items: center; gap: 12px;
+        }
+        .sidebar-header i {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 26px;
+        }
+
+        /* 侧边栏管理员卡片 */
+        .sidebar-profile-box { padding: 30px 20px 20px; text-align: center; position: relative; }
+        .avatar-icon {
+            font-size: 38px; color: #ffffff;
+            background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%);
+            width: 70px; height: 70px; display: flex; align-items: center; justify-content: center;
+            border-radius: 20px; margin: 0 auto 15px;
+            box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3);
+            border: 3px solid rgba(255, 255, 255, 0.1);
+        }
+        .admin-name { font-size: 17px; color: #f8fafc; font-weight: bold; margin-bottom: 6px; }
+        .admin-role { font-size: 13px; color: #94a3b8; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .status-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 8px #22c55e; }
+
+        /* ================= 3. 胶囊悬浮导航菜单 ================= */
+        .sidebar-menu {
+            flex: 1; padding: 20px 15px; overflow-y: auto; list-style: none;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .sidebar-menu a {
+            display: flex; align-items: center; gap: 15px; padding: 14px 20px;
+            color: #94a3b8; text-decoration: none; font-weight: 600; font-size: 15px;
+            border-radius: 14px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar-menu a i { font-size: 18px; width: 24px; text-align: center; transition: 0.3s; }
+        .sidebar-menu a:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; transform: translateX(5px); }
+        .sidebar-menu a.active {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: #ffffff;
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+        }
+        .sidebar-menu a.active i { transform: scale(1.1); color: #ffffff; }
+
+        /* ================= 4. 右侧主体与毛玻璃顶部导航 ================= */
+        .main-wrapper { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+
+        .top-navbar {
+            margin: 20px 30px 10px 30px; height: 75px;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border-radius: 20px; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+            border: 1px solid rgba(255,255,255,0.8); z-index: 90;
+        }
+        .nav-title { font-size: 22px; font-weight: 900; color: #1e293b; letter-spacing: 0.5px; }
+        .nav-tools { display: flex; align-items: center; gap: 25px; }
+
+        .admin-badge {
+            background: #fef2f2; color: #ef4444; padding: 8px 16px; border-radius: 50px;
+            font-size: 13px; font-weight: 800; border: 1px solid #fecaca;
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        .user-profile { display: flex; align-items: center; gap: 12px; }
+        .user-profile i { font-size: 32px; color: #cbd5e1; background: #f8fafc; padding: 5px; border-radius: 50%; border: 1px solid #e2e8f0;}
+        .user-profile span { font-weight: 800; font-size: 15px; color: #334155; }
+
+        .btn-logout {
+            color: #64748b; text-decoration: none; font-weight: bold; font-size: 14px;
+            margin-left: 10px; border-left: 2px solid #e2e8f0; padding-left: 20px;
+            transition: 0.3s; display: flex; align-items: center; gap: 8px;
+        }
+        .btn-logout:hover { color: #ef4444; }
+
+        .content-area { flex: 1; padding: 20px 30px 40px 30px; overflow-y: auto; }
+
+        /* ================= 5. 精美的提示框样式 ================= */
+        .messages-wrapper { margin-bottom: 25px; }
+        .beautiful-alert {
+            display: flex; align-items: center; gap: 12px; padding: 16px 25px;
+            border-radius: 16px; margin-bottom: 12px; font-size: 15px; font-weight: bold;
+            color: white; animation: dropDown 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes dropDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .beautiful-alert.success { background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25); }
+        .beautiful-alert.error { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); box-shadow: 0 8px 20px rgba(239, 68, 68, 0.25); }
+    </style>
+
+    {% block extra_css %}{% endblock %}
+
+</head>
+<body>
+
+    <aside class="admin-sidebar">
+        <div class="sidebar-header">
+            <h2><i class="fa-solid fa-layer-group"></i> 管理中枢</h2>
+        </div>
+
+        <div class="sidebar-profile-box">
+            <div class="avatar-icon">
+                <i class="fa-solid fa-user-astronaut"></i>
+            </div>
+            <div class="admin-name">{{ request.user.username }}</div>
+            <div class="admin-role">
+                <span class="status-dot"></span> 超级系统管理员
+            </div>
+        </div>
+
+        <ul class="sidebar-menu">
+            <li>
+                <a href="{% url 'manager:index' %}" class="nav-link">
+                    <i class="fa-solid fa-chart-pie"></i> 核心数据看板
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'manager:shop_audit' %}" class="nav-link">
+                    <i class="fa-solid fa-stamp"></i> 商家入驻审批
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'manager:shop_manage' %}" class="nav-link">
+                    <i class="fa-solid fa-store-slash"></i> 店铺与商品管理
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'manager:category' %}" class="nav-link">
+                    <i class="fa-solid fa-tags"></i> 商品类目架构
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'manager:order_manage' %}" class="nav-link">
+                    <i class="fa-solid fa-file-invoice-dollar"></i> 全局订单与仲裁
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'manager:review_manage' %}" class="nav-link">
+                    <i class="fa-solid fa-shield-halved"></i> 评价与风控管理
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-wrapper">
+        <header class="top-navbar">
+            <div class="nav-title">
+                {% block page_title %}控制台总览{% endblock %}
+            </div>
+
+            <div class="nav-tools">
+                <div class="admin-badge">
+                    <i class="fa-solid fa-bolt"></i> 拥有最高权限
+                </div>
+                <div class="user-profile">
+                    <i class="fa-solid fa-circle-user"></i>
+                    <span>{{ request.user.username }}</span>
+                    <a href="{% url 'manager:logout' %}" class="btn-logout"><i class="fa-solid fa-right-from-bracket"></i> 安全退出</a>
+                </div>
+            </div>
+        </header>
+
+        <div class="content-area">
+            {% if messages %}
+                <div class="messages-wrapper">
+                    {% for message in messages %}
+                        <div class="beautiful-alert {% if message.tags %}{{ message.tags }}{% endif %}">
+                            {% if message.tags == 'success' %}
+                                <i class="fa-regular fa-circle-check"></i>
+                            {% else %}
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            {% endif %}
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% block content %}
+            {% endblock %}
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const currentPath = window.location.pathname;
+            const navLinks = document.querySelectorAll('.nav-link');
+
+            let bestMatchLink = null;
+            let maxMatchLength = 0;
+
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                const linkPath = link.getAttribute('href');
+
+                if (currentPath.startsWith(linkPath)) {
+                    if (linkPath.length > maxMatchLength) {
+                        maxMatchLength = linkPath.length;
+                        bestMatchLink = link;
+                    }
+                }
+            });
+
+            if (bestMatchLink) {
+                bestMatchLink.classList.add('active');
+            }
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

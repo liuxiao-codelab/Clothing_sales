@@ -1,0 +1,201 @@
+{% extends 'Merchant/base.html' %}
+
+{% block title %}评价管理 - 商家控制台{% endblock %}
+{% block page_title %}商品评价与公关互动{% endblock %}
+
+{% block extra_css %}
+<style>
+    .review-dashboard { background: white; border-radius: 20px; padding: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+    
+    /* 顶部状态过滤 Tabs */
+    .status-tabs { display: flex; gap: 30px; border-bottom: 2px solid #f1f5f9; margin-bottom: 25px; }
+    .tab-item { padding: 10px 5px; color: #64748b; font-weight: bold; font-size: 15px; text-decoration: none; border-bottom: 3px solid transparent; transition: 0.3s; margin-bottom: -2px; }
+    .tab-item:hover { color: #a855f7; }
+    .tab-item.active { color: #a855f7; border-bottom-color: #a855f7; }
+
+    /* 评价卡片基础样式 */
+    .review-card { border: 1px solid #e2e8f0; border-radius: 15px; margin-bottom: 20px; overflow: hidden; transition: 0.3s; }
+
+    /* ================= 【核心新增】：被屏蔽评价的特殊样式 ================= */
+    .review-card.is-blocked {
+        background-color: #fef2f2; /* 整体变成危险的淡红色 */
+        border-color: #fecaca;
+        opacity: 0.85; /* 稍微透明一点，表现出失效感 */
+    }
+    .review-card.is-blocked .review-header { background: #fee2e2; border-bottom-color: #fecaca; }
+    .badge-blocked {
+        background: #ef4444; color: white; padding: 4px 10px;
+        border-radius: 20px; font-size: 12px; font-weight: bold;
+        margin-left: 15px; display: inline-flex; align-items: center; gap: 5px;
+        box-shadow: 0 2px 5px rgba(239, 68, 68, 0.3);
+    }
+    /* ================================================================= */
+
+    /* 卡片头部：买家信息与评分 */
+    .review-header { background: #f8fafc; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; transition: 0.3s; }
+    .buyer-info { display: flex; align-items: center; gap: 10px; font-weight: bold; color: #1e293b; }
+    .star-display { color: #fbbf24; font-size: 15px; display: flex; gap: 2px; }
+    .review-time { color: #94a3b8; font-size: 13px; }
+
+    /* 卡片主体：评价内容与商品信息 */
+    .review-body { padding: 20px; }
+    .review-text { font-size: 15px; color: #334155; line-height: 1.6; margin-bottom: 15px; }
+
+    /* 关联商品缩略条 */
+    .product-bar { display: flex; align-items: center; gap: 15px; background: rgba(241, 245, 249, 0.6); padding: 10px 15px; border-radius: 10px; }
+    .review-card.is-blocked .product-bar { background: rgba(254, 202, 202, 0.3); } /* 屏蔽卡片里的商品条也要变红 */
+    .product-bar img { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; }
+    .product-bar a { text-decoration: none; color: #475569; font-weight: bold; font-size: 14px; transition: 0.2s; }
+    .product-bar a:hover { color: #4318FF; }
+
+    /* 商家回复区 */
+    .reply-section { padding: 15px 20px; background: rgba(250, 250, 249, 0.5); border-top: 1px dashed #e2e8f0; }
+    .review-card.is-blocked .reply-section { border-top-color: #fecaca; background: transparent; }
+
+    .replied-box { background: #f0fdf4; border-left: 4px solid #10b981; padding: 15px; border-radius: 8px; }
+    .review-card.is-blocked .replied-box { opacity: 0.7; filter: grayscale(50%); } /* 屏蔽后的回复框变灰 */
+    .replied-box h5 { color: #059669; font-size: 13px; margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+    .replied-text { color: #1e293b; font-size: 14px; line-height: 1.5; }
+
+    /* 回复表单 (默认隐藏) */
+    .reply-form-box { display: none; margin-top: 10px; }
+    .reply-form-box.active { display: block; animation: fadeInDown 0.3s ease; }
+    @keyframes fadeInDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    .reply-textarea { width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px; outline: none; font-size: 14px; resize: vertical; min-height: 80px; margin-bottom: 10px; }
+    .reply-textarea:focus { border-color: #a855f7; }
+
+    .btn-action { padding: 8px 20px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; border: none; transition: 0.3s; }
+    .btn-toggle-reply { background: white; color: #a855f7; border: 1px solid #d8b4fe; }
+    .btn-toggle-reply:hover { background: #f3e8ff; }
+    .btn-submit-reply { background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%); color: white; }
+    .btn-submit-reply:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(168, 85, 247, 0.3); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="review-dashboard">
+
+    {% if messages %}
+        <div style="margin-bottom: 20px;">
+            {% for message in messages %}
+                <div style="padding: 15px; background: {% if message.tags == 'error' %}#fee2e2{% else %}#dcfce3{% endif %}; color: {% if message.tags == 'error' %}#ef4444{% else %}#16a34a{% endif %}; border-radius: 10px; font-weight: bold;">
+                    {% if message.tags == 'error' %}<i class="fa-solid fa-triangle-exclamation"></i>{% else %}<i class="fa-solid fa-circle-check"></i>{% endif %}
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="status-tabs">
+        <a href="{% url 'merchant:review_list' %}" class="tab-item {% if filter_type == 'all' %}active{% endif %}">全部评价</a>
+        <a href="{% url 'merchant:review_list' %}?filter=good" class="tab-item {% if filter_type == 'good' %}active{% endif %}">好评 (4-5星) <i class="fa-regular fa-face-smile" style="color:#10b981;"></i></a>
+        <a href="{% url 'merchant:review_list' %}?filter=neutral" class="tab-item {% if filter_type == 'neutral' %}active{% endif %}">中评 (3星) <i class="fa-regular fa-face-meh" style="color:#f59e0b;"></i></a>
+        <a href="{% url 'merchant:review_list' %}?filter=bad" class="tab-item {% if filter_type == 'bad' %}active{% endif %}">差评 (2.5星及以下) <i class="fa-regular fa-face-frown" style="color:#ef4444;"></i></a>
+    </div>
+
+    {% if reviews %}
+        {% for review in reviews %}
+        <div class="review-card {% if not review.is_visible %}is-blocked{% endif %}">
+            <div class="review-header">
+                <div class="buyer-info">
+                    <i class="fa-solid fa-circle-user" style="color: {% if not review.is_visible %}#f87171{% else %}#cbd5e1{% endif %}; font-size: 24px;"></i>
+                    <span>{{ review.user.username }}</span>
+
+                    {% if not review.is_visible %}
+                        <span class="badge-blocked" title="该评价包含违规内容，已被平台管理员屏蔽。">
+                            <i class="fa-solid fa-eye-slash"></i> 被平台违规屏蔽 (前端不可见)
+                        </span>
+                    {% endif %}
+                </div>
+                <div style="text-align: right;">
+                    <div class="star-display js-star-rating" data-rating="{{ review.rating|stringformat:'f' }}"></div>
+                    <div class="review-time">{{ review.created_at|date:"Y-m-d H:i" }}</div>
+                </div>
+            </div>
+
+            <div class="review-body">
+                <div class="review-text">
+                    {{ review.content }}
+                </div>
+                <div class="product-bar">
+                    <img src="{{ review.product.main_image.url }}">
+                    <a href="{% url 'user:product_detail' review.product.id %}" target="_blank">{{ review.product.name }}</a>
+                    <span style="margin-left: auto; font-size: 12px; color: {% if not review.is_visible %}#f87171{% else %}#94a3b8{% endif %};">订单号: {{ review.order.order_number|default:"未知" }}</span>
+                </div>
+            </div>
+
+            <div class="reply-section">
+                {% if review.reply_content %}
+                    <div class="replied-box">
+                        <h5><i class="fa-solid fa-reply"></i> 掌柜回复 ({{ review.reply_at|date:"Y-m-d" }})：</h5>
+                        <div class="replied-text">{{ review.reply_content }}</div>
+                    </div>
+                {% else %}
+                    {% if not review.is_visible %}
+                        <div style="color: #ef4444; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 5px;">
+                            <i class="fa-solid fa-ban"></i> 该评价已被屏蔽，暂不支持公关回复。
+                        </div>
+                    {% else %}
+                        <button class="btn-action btn-toggle-reply" onclick="toggleReplyForm('{{ review.id }}')"><i class="fa-solid fa-pen-to-square"></i> 添加公关回复</button>
+
+                        <div class="reply-form-box" id="reply-form-{{ review.id }}">
+                            <form method="post" action="{% url 'merchant:review_list' %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <input type="hidden" name="review_id" value="{{ review.id }}">
+                                <input type="hidden" name="current_filter" value="{{ filter_type }}">
+                                <textarea name="reply_content" class="reply-textarea" placeholder="请礼貌回复买家（此回复将公开展示在商品详情页以体现您的服务态度）..." required></textarea>
+                                <div style="text-align: right;">
+                                    <button type="submit" class="btn-action btn-submit-reply">确认提交回复</button>
+                                </div>
+                            </form>
+                        </div>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div style="text-align: center; padding: 60px 0; color: #94a3b8;">
+            <i class="fa-regular fa-comments" style="font-size: 60px; color: #cbd5e1; margin-bottom: 15px;"></i>
+            <h3>该筛选条件下暂无评价数据</h3>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 动态计算并渲染全星/半星/空星
+    document.querySelectorAll('.js-star-rating').forEach(el => {
+        const rating = parseFloat(el.getAttribute('data-rating'));
+        let starsHtml = '';
+        for (let i = 1; i <= 5; i++) {
+            if (rating >= i) {
+                // 全星
+                starsHtml += '<i class="fa-solid fa-star"></i>';
+            } else if (rating >= i - 0.5) {
+                // 半星
+                starsHtml += '<i class="fa-solid fa-star-half-stroke"></i>';
+            } else {
+                // 空星
+                starsHtml += '<i class="fa-regular fa-star" style="color: #e2e8f0;"></i>';
+            }
+        }
+        // 在星星后面追加具体的数字（比如 4.5 分）
+        starsHtml += `<span style="color: #475569; font-weight: bold; margin-left: 8px;">${rating.toFixed(1)}</span>`;
+        el.innerHTML = starsHtml;
+    });
+
+    // 控制回复表单的丝滑展开与收起
+    function toggleReplyForm(reviewId) {
+        const formBox = document.getElementById(`reply-form-${reviewId}`);
+        if (formBox.classList.contains('active')) {
+            formBox.classList.remove('active');
+        } else {
+            // 收起其他所有已打开的表单，保持页面整洁
+            document.querySelectorAll('.reply-form-box').forEach(box => box.classList.remove('active'));
+            formBox.classList.add('active');
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,148 @@
+{% extends 'User/base.html' %}
+
+{% block title %}我的订单 - ClothStore{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-container { max-width: 1000px; margin: 40px auto; padding: 0 20px; }
+    .page-title { font-size: 24px; color: #1e293b; font-weight: 900; margin-bottom: 30px; display: flex; align-items: center; gap: 10px; }
+    
+    .order-card { background: white; border-radius: 15px; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; overflow: hidden; }
+    
+    /* 订单头部 */
+    .order-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+    .order-meta { font-size: 14px; color: #64748b; font-weight: bold; }
+    .order-meta span { margin-right: 20px; }
+    
+    /* 订单状态胶囊 (完美对应 1-5 状态) */
+    .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; }
+    .status-1 { background: #fee2e2; color: #ef4444; } /* 待支付 */
+    .status-2 { background: #e0f2fe; color: #0ea5e9; } /* 待发货 */
+    .status-3 { background: #fef3c7; color: #d97706; } /* 已发货 */
+    .status-4 { background: #dcfce3; color: #16a34a; } /* 已完成 */
+    .status-5 { background: #f1f5f9; color: #94a3b8; } /* 已取消 */
+
+    /* 订单明细 */
+    .order-body { padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+    .item-row { display: flex; gap: 20px; align-items: center; }
+    .item-img { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; border: 1px solid #e2e8f0; }
+    .item-info { flex: 1; }
+    .item-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 5px; }
+    .item-sku { font-size: 13px; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 5px; }
+    .item-price { font-size: 16px; font-weight: bold; color: #e11d48; text-align: right; }
+
+    /* 订单底部操作区 */
+    .order-footer { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-top: 1px dashed #e2e8f0; }
+    .order-total { font-size: 15px; color: #475569; }
+    .order-total strong { font-size: 20px; color: #1e293b; margin-left: 5px; }
+
+    .btn-action { padding: 8px 20px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; text-decoration: none; display: flex; align-items: center; gap: 6px; transition: 0.3s; }
+
+    /* 各类按钮颜色 */
+    .btn-cancel { background: white; color: #ef4444; border: 1px solid #fca5a5; }
+    .btn-cancel:hover { background: #fee2e2; }
+
+    .btn-confirm { background: #10b981; color: white; border: none; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3); }
+    .btn-confirm:hover { background: #059669; transform: translateY(-2px); }
+
+    .btn-review { background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%); color: white; border: none; box-shadow: 0 4px 15px rgba(168, 85, 247, 0.3); }
+    .btn-review:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(168, 85, 247, 0.4); }
+
+    .btn-disabled { background: #f1f5f9; color: #94a3b8; border: 1px solid #cbd5e1; cursor: not-allowed; }
+
+    .empty-state { text-align: center; padding: 80px 0; background: white; border-radius: 20px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="order-container">
+    <h2 class="page-title"><i class="fa-solid fa-clipboard-list" style="color: #4318FF;"></i> 我的所有订单</h2>
+
+    {% if messages %}
+        <div style="margin-bottom: 20px;">
+            {% for message in messages %}
+                <div style="padding: 15px; background: {% if message.tags == 'error' %}#fee2e2{% else %}#dcfce3{% endif %}; color: {% if message.tags == 'error' %}#ef4444{% else %}#16a34a{% endif %}; border-radius: 10px; font-weight: bold;">
+                    {% if message.tags == 'error' %}
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    {% else %}
+                        <i class="fa-solid fa-circle-check"></i>
+                    {% endif %}
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if orders %}
+        {% for order in orders %}
+        <div class="order-card">
+            <div class="order-header">
+                <div class="order-meta">
+                    <span><i class="fa-regular fa-clock"></i> {{ order.created_at|date:"Y-m-d H:i" }}</span>
+                    <span><i class="fa-solid fa-hashtag"></i> {{ order.order_number }}</span>
+                    <span><i class="fa-solid fa-store"></i> {{ order.shop.name }}</span>
+                </div>
+                <div class="status-badge status-{{ order.status }}">
+                    {{ order.get_status_display }}
+                </div>
+            </div>
+
+            <div class="order-body">
+                {% for item in order.items.all %}
+                <div class="item-row">
+                    <img src="{% if item.sku.image %}{{ item.sku.image.url }}{% else %}{{ item.sku.product.main_image.url }}{% endif %}" class="item-img" alt="商品">
+                    <div class="item-info">
+                        <div class="item-title">{{ item.sku.product.name }}</div>
+                        <span class="item-sku">{{ item.sku.color }} / {{ item.sku.size }}</span>
+                    </div>
+                    <div class="item-price">
+                        <div>¥ {{ item.price }}</div>
+                        <div style="color: #94a3b8; font-size: 13px; font-weight: normal;">x {{ item.quantity }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="order-footer">
+                <div class="order-total">
+                    共 {{ order.items.count }} 件商品，实付金额: <strong>¥ {{ order.total_amount }}</strong>
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    {% if order.status == 1 or order.status == 2 %}
+                        <form method="post" action="{% url 'user:order_list' %}" onsubmit="return confirm('确定要取消该订单吗？取消后款项将原路退回。');" style="margin: 0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="cancel">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <button type="submit" class="btn-action btn-cancel"><i class="fa-solid fa-ban"></i> 取消订单</button>
+                        </form>
+                        <button class="btn-action btn-disabled" title="等待商家发货"><i class="fa-solid fa-box"></i> 待发货</button>
+
+                    {% elif order.status == 3 %}
+                        <form method="post" action="{% url 'user:order_list' %}" onsubmit="return confirm('确认已收到完好无损的商品了吗？');" style="margin: 0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="confirm_receipt">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <button type="submit" class="btn-action btn-confirm"><i class="fa-solid fa-check-double"></i> 确认收货</button>
+                        </form>
+
+                    {% elif order.status == 4 %}
+                        <a href="{% url 'user:review_submit' order.id %}" class="btn-action btn-review"><i class="fa-solid fa-pen-nib"></i> 去评价</a>
+
+                    {% elif order.status == 5 %}
+                        <button class="btn-action btn-disabled"><i class="fa-solid fa-circle-xmark"></i> 交易已关闭</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <i class="fa-solid fa-file-invoice" style="font-size: 60px; color: #cbd5e1; margin-bottom: 20px;"></i>
+            <h3 style="color: #475569; margin-bottom: 10px;">您还没有购买过任何商品哦</h3>
+            <p style="color: #94a3b8; margin-bottom: 20px;">快去首页看看有没有心仪的衣服吧！</p>
+            <a href="{% url 'user:index' %}" style="padding: 12px 30px; background: #1e293b; color: white; border-radius: 8px; text-decoration: none; font-weight: bold;">去逛逛</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}商家控制台 - ClothStore{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #f4f7fe; /* 现代后台非常流行的高级灰蓝背景 */
+            color: #2b3674;
+            display: flex;
+            height: 100vh;
+            overflow: hidden; /* 锁定屏幕，只有右侧内容区可以滚动 */
+        }
+
+        /* ================= 左侧固定导航栏 ================= */
+        .sidebar {
+            width: 260px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 5px 0 20px rgba(0,0,0,0.02);
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid #f1f2f6;
+        }
+        .sidebar-header h2 {
+            font-size: 22px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .sidebar-menu {
+            flex: 1;
+            padding: 20px 15px;
+            overflow-y: auto;
+            list-style: none;
+        }
+
+        .sidebar-menu li { margin-bottom: 8px; }
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 14px 20px;
+            color: #a3aed1;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        .sidebar-menu a i { font-size: 18px; width: 24px; text-align: center; }
+
+        /* 悬停效果 */
+        .sidebar-menu a:hover {
+            background: #f4f7fe;
+            color: #4318FF;
+            transform: translateX(5px);
+        }
+        /* 激活状态的炫酷渐变 */
+        .sidebar-menu a.active {
+            background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%);
+            color: white;
+            box-shadow: 0 10px 20px rgba(67, 24, 255, 0.2);
+        }
+
+        /* ================= 右侧主体区域 ================= */
+        .main-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 顶部状态栏 */
+        .top-navbar {
+            height: 80px;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.02);
+            z-index: 90;
+        }
+
+        .nav-title { font-size: 20px; font-weight: bold; color: #2b3674; }
+
+        .nav-tools { display: flex; align-items: center; gap: 20px; }
+        .shop-badge {
+            background: #e0e5f2;
+            color: #4318FF;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        /* 头像优化样式 */
+        .user-profile { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .shop-avatar-img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #e0e5f2; }
+        .shop-avatar-icon { font-size: 36px; color: #a3aed1; }
+        .user-profile span { font-weight: bold; font-size: 15px; }
+
+        .btn-logout {
+            color: #ff7675; text-decoration: none; font-weight: bold; font-size: 14px;
+            margin-left: 15px; border-left: 2px solid #f1f2f6; padding-left: 15px;
+        }
+        .btn-logout:hover { color: #d63031; }
+
+        /* 动态内容渲染区 */
+        .content-area {
+            flex: 1;
+            padding: 30px 40px;
+            overflow-y: auto;
+        }
+
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2><i class="fa-solid fa-shop"></i> 商家控制台</h2>
+        </div>
+        <ul class="sidebar-menu">
+            <li>
+                <a href="{% url 'merchant:index' %}" class="{% if request.resolver_match.url_name == 'index' %}active{% endif %}">
+                    <i class="fa-solid fa-chart-pie"></i> 数据看板
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'merchant:product_publish' %}" class="{% if request.resolver_match.url_name == 'product_publish' %}active{% endif %}">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> 发布商品
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'merchant:product_list' %}" class="{% if request.resolver_match.url_name == 'product_list' or request.resolver_match.url_name == 'product_edit' %}active{% endif %}">
+                    <i class="fa-solid fa-box-open"></i> 商品管理
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'merchant:order_list' %}" class="{% if request.resolver_match.url_name == 'order_list' %}active{% endif %}">
+                    <i class="fa-solid fa-clipboard-list"></i> 订单处理
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'merchant:review_list' %}" class="{% if request.resolver_match.url_name == 'review_list' %}active{% endif %}">
+                    <i class="fa-regular fa-comments"></i> 评价管理
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'merchant:shop_setting' %}" class="{% if request.resolver_match.url_name == 'shop_setting' %}active{% endif %}">
+                    <i class="fa-solid fa-gear"></i> 店铺设置
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-wrapper">
+        <header class="top-navbar">
+            <div class="nav-title">
+                {% block page_title %}数据总览{% endblock %}
+            </div>
+
+            <div class="nav-tools">
+                <div class="shop-badge">
+                    <i class="fa-solid fa-store"></i> {{ request.user.shop.name|default:"我的店铺" }}
+                </div>
+
+                <div class="user-profile">
+                    {% if request.user.avatar %}
+                        <img src="{{ request.user.avatar.url }}" class="shop-avatar-img" alt="店长头像">
+                    {% else %}
+                        <i class="fa-solid fa-circle-user shop-avatar-icon"></i>
+                    {% endif %}
+
+                    <span>店长：{{ request.user.username }}</span>
+                    <a href="{% url 'user:index' %}" class="btn-logout" title="返回买家主页"><i class="fa-solid fa-right-from-bracket"></i> 退出</a>
+                </div>
+            </div>
+        </header>
+
+        <div class="content-area">
+            {% block content %}
+            {% endblock %}
+        </div>
+    </main>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

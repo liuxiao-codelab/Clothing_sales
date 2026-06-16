@@ -1,0 +1,143 @@
+{% extends 'Manager/base.html' %}
+
+{% block title %}类目管理 - 管理中心{% endblock %}
+{% block page_title %}商品类目树配置{% endblock %}
+
+{% block extra_css %}
+<style>
+    .category-layout {
+        display: grid;
+        grid-template-columns: 350px 1fr;
+        gap: 30px;
+        align-items: start;
+    }
+
+    /* 左侧：添加类目的表单面板 */
+    .add-panel {
+        background: white; border-radius: 15px; padding: 30px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0;
+        position: sticky; top: 20px;
+    }
+    .add-panel h3 { font-size: 18px; color: #1e293b; margin-bottom: 25px; display: flex; align-items: center; gap: 10px;}
+    .add-panel h3 i { color: #38bdf8; }
+    
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 8px; color: #475569; font-size: 14px; font-weight: bold; }
+    .form-group input, .form-group select {
+        width: 100%; padding: 14px 15px; border: 2px solid #e2e8f0; border-radius: 10px;
+        outline: none; transition: 0.3s; font-size: 14px; color: #1e293b;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1); }
+    
+    .btn-submit {
+        width: 100%; padding: 15px; background: #1e293b; color: white; border: none;
+        border-radius: 10px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px;
+    }
+    .btn-submit:hover { background: #0f172a; transform: translateY(-2px); }
+
+    /* 右侧：类目树展示区 */
+    .tree-panel {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 20px;
+    }
+    
+    .parent-card {
+        background: white; border-radius: 15px; padding: 25px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0;
+        transition: 0.3s;
+    }
+    .parent-card:hover { border-color: #cbd5e1; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06); }
+    
+    .parent-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #e2e8f0; }
+    .parent-header h4 { font-size: 18px; color: #1e293b; display: flex; align-items: center; gap: 8px; }
+    .parent-header h4 i { color: #a855f7; font-size: 16px; }
+    
+    /* 胶囊形状的子类目 */
+    .children-area { display: flex; flex-wrap: wrap; gap: 10px; }
+    .child-badge {
+        background: #f1f5f9; color: #475569; padding: 6px 15px; border-radius: 20px;
+        font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 8px;
+        border: 1px solid #e2e8f0;
+    }
+    .child-badge:hover { background: #e2e8f0; }
+    
+    .btn-del-icon { color: #ef4444; cursor: pointer; transition: 0.2s; background: none; border: none; font-size: 14px; padding: 0;}
+    .btn-del-icon:hover { color: #b91c1c; transform: scale(1.1); }
+
+    .empty-state { text-align: center; padding: 50px 0; color: #94a3b8; grid-column: 1 / -1; background: white; border-radius: 15px; border: 1px dashed #cbd5e1;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="category-layout">
+    
+    <div class="add-panel">
+        <h3><i class="fa-solid fa-layer-group"></i> 新建商品类目</h3>
+        <form method="post" action="{% url 'manager:category' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add">
+            
+            <div class="form-group">
+                <label>选择所属上级 (留空则为一级主类目)</label>
+                <select name="parent_id">
+                    <option value="">-- 作为全新的一级主类目 --</option>
+                    {% for cat in parent_categories %}
+                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>类目名称 <span style="color: #ef4444;">*</span></label>
+                <input type="text" name="name" required placeholder="例如：男装 / 夹克 / 连衣裙">
+            </div>
+
+            <button type="submit" class="btn-submit">保存并添加</button>
+        </form>
+    </div>
+
+    <div class="tree-panel">
+        {% if parent_categories %}
+            {% for parent in parent_categories %}
+            <div class="parent-card">
+                
+                <div class="parent-header">
+                    <h4><i class="fa-solid fa-cube"></i> {{ parent.name }}</h4>
+                    <form method="post" action="{% url 'manager:category' %}" onsubmit="return confirm('删除一级类目将导致其下方的子类目被同步删除，确定要继续吗？');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="category_id" value="{{ parent.id }}">
+                        <button type="submit" class="btn-del-icon" title="删除整个主类目"><i class="fa-solid fa-trash"></i></button>
+                    </form>
+                </div>
+                
+                <div class="children-area">
+                    {% for child in parent.children.all %}
+                        <div class="child-badge">
+                            {{ child.name }}
+                            <form method="post" action="{% url 'manager:category' %}" style="display:inline;" onsubmit="return confirm('确定要删除子类目【{{ child.name }}】吗？');">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="category_id" value="{{ child.id }}">
+                                <button type="submit" class="btn-del-icon" style="font-size: 12px; margin-left: 5px;"><i class="fa-solid fa-circle-xmark"></i></button>
+                            </form>
+                        </div>
+                    {% empty %}
+                        <span style="color: #94a3b8; font-size: 13px;">暂无子类目，请在左侧添加</span>
+                    {% endfor %}
+                </div>
+
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <i class="fa-solid fa-folder-open" style="font-size: 40px; margin-bottom: 15px; color: #cbd5e1;"></i>
+                <h4 style="color: #475569; margin-bottom: 5px;">暂无任何商品类目</h4>
+                <p>请在左侧表单中创建平台的第一个分类规则吧！</p>
+            </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

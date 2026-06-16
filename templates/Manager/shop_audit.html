@@ -1,0 +1,145 @@
+{% extends 'Manager/base.html' %}
+
+{% block title %}入驻审批 - 管理中心{% endblock %}
+{% block page_title %}商家入驻审批{% endblock %}
+
+{% block extra_css %}
+<style>
+    .audit-container {
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        border: 1px solid #e2e8f0;
+    }
+
+    .modern-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .modern-table th { padding: 15px; color: #64748b; font-size: 14px; font-weight: bold; border-bottom: 2px solid #f1f5f9; background: #f8fafc; }
+    .modern-table th:first-child { border-top-left-radius: 10px; }
+    .modern-table th:last-child { border-top-right-radius: 10px; }
+    .modern-table td { padding: 18px 15px; color: #1e293b; font-size: 15px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    
+    .modern-table tr:hover { background: #f8fafc; }
+
+    /* 店铺信息组合 */
+    .shop-info { display: flex; align-items: center; gap: 15px; }
+    .shop-logo { 
+        width: 50px; height: 50px; border-radius: 10px; object-fit: cover; 
+        background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 20px;
+    }
+    .shop-details h4 { margin: 0 0 5px 0; font-size: 16px; color: #0f172a; }
+    .shop-details p { margin: 0; font-size: 13px; color: #64748b; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 申请人信息组合 */
+    .applicant-info { font-size: 14px; }
+    .applicant-info div { margin-bottom: 4px; }
+    .applicant-info i { color: #94a3b8; width: 16px; }
+
+    /* 操作按钮 */
+    .action-btns { display: flex; gap: 10px; }
+    .btn { padding: 8px 15px; border-radius: 8px; border: none; font-weight: bold; font-size: 13px; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 5px; }
+    .btn-approve { background: #dcfce3; color: #16a34a; }
+    .btn-approve:hover { background: #22c55e; color: white; }
+    .btn-reject { background: #fee2e2; color: #ef4444; }
+    .btn-reject:hover { background: #ef4444; color: white; }
+
+    .empty-state { text-align: center; padding: 60px 0; color: #94a3b8; }
+    .empty-state i { font-size: 60px; margin-bottom: 15px; color: #cbd5e1; }
+    .empty-state h3 { color: #475569; margin-bottom: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="audit-container">
+    {% if pending_shops %}
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>店铺信息</th>
+                    <th>申请人 (店长)</th>
+                    <th>申请时间</th>
+                    <th>审批操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for shop in pending_shops %}
+                <tr>
+                    <td>
+                        <div class="shop-info">
+                            {% if shop.logo %}
+                                <img src="{{ shop.logo.url }}" alt="Logo" class="shop-logo">
+                            {% else %}
+                                <div class="shop-logo"><i class="fa-solid fa-store"></i></div>
+                            {% endif %}
+                            <div class="shop-details">
+                                <h4>{{ shop.name }}</h4>
+                                <p title="{{ shop.description }}">{{ shop.description|default:"该店长很懒，没有填写店铺简介。" }}</p>
+                            </div>
+                        </div>
+                    </td>
+                    
+                    <td>
+                        <div class="applicant-info">
+                            <div><i class="fa-solid fa-user"></i> {{ shop.owner.username }}</div>
+                            <div><i class="fa-solid fa-phone"></i> {{ shop.owner.phone }}</div>
+                        </div>
+                    </td>
+                    
+                    <td style="color: #64748b; font-size: 14px;">
+                        {{ shop.created_at|date:"Y-m-d H:i" }}
+                    </td>
+                    
+                    <td>
+                        <div class="action-btns">
+                            <form method="post" action="{% url 'manager:shop_audit' %}" style="margin: 0;" onsubmit="return handleApprove(this);">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="approve">
+                                <input type="hidden" name="shop_id" value="{{ shop.id }}">
+                                <input type="hidden" name="audit_reason" class="reason-input">
+                                <button type="submit" class="btn btn-approve"><i class="fa-solid fa-check"></i> 通过</button>
+                            </form>
+
+                            <form method="post" action="{% url 'manager:shop_audit' %}" style="margin: 0;" onsubmit="return handleReject(this);">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="reject">
+                                <input type="hidden" name="shop_id" value="{{ shop.id }}">
+                                <input type="hidden" name="audit_reason" class="reason-input">
+                                <button type="submit" class="btn btn-reject"><i class="fa-solid fa-xmark"></i> 驳回</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <div class="empty-state">
+            <i class="fa-solid fa-mug-hot"></i>
+            <h3>太棒了，当前没有积压的申请！</h3>
+            <p>所有的商家入驻申请都已处理完毕，喝杯咖啡休息一下吧。</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function handleReject(form) {
+        let reason = prompt("请输入驳回原因（必填，此原因将直接展示给申请人）：");
+        if (reason === null) return false; // 用户点击了取消按钮
+        if (reason.trim() === "") {
+            alert("错误：必须填写驳回原因才能执行驳回操作！");
+            return false;
+        }
+        form.querySelector('.reason-input').value = reason;
+        return true; // 允许表单提交
+    }
+
+    function handleApprove(form) {
+        let reason = prompt("【可选】请输入通过寄语，不填则使用系统默认话术：");
+        if (reason === null) return false; // 用户点击了取消按钮
+        form.querySelector('.reason-input').value = reason;
+        return true; // 允许表单提交
+    }
+</script>
+{% endblock %}

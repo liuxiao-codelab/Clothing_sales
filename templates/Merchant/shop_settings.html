@@ -1,0 +1,135 @@
+{% extends 'Merchant/base.html' %}
+
+{% block title %}店铺设置 - 商家控制台{% endblock %}
+{% block page_title %}店铺基本信息设置{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-wrapper { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; align-items: start; max-width: 1100px; margin: 0 auto; }
+    
+    .card-panel { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0; }
+    .panel-title { font-size: 18px; color: #1e293b; margin-bottom: 25px; font-weight: 800; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+    .panel-title i { color: #4318FF; }
+
+    /* 表单样式 */
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 8px; color: #475569; font-size: 14px; font-weight: bold; }
+    .form-group input, .form-group textarea { width: 100%; padding: 14px 15px; border: 2px solid #e2e8f0; border-radius: 10px; outline: none; transition: 0.3s; font-size: 14px; background: #f8fafc; }
+    .form-group input:focus, .form-group textarea:focus { border-color: #4318FF; background: white; box-shadow: 0 0 0 3px rgba(67, 24, 255, 0.1); }
+    .form-group textarea { resize: vertical; min-height: 120px; }
+
+    /* Logo 上传区域 */
+    .logo-upload-area { display: flex; gap: 20px; align-items: center; }
+    .logo-preview { width: 100px; height: 100px; border-radius: 15px; object-fit: cover; border: 2px dashed #cbd5e1; padding: 2px; background: #f8fafc; }
+    .upload-btn-wrapper { position: relative; overflow: hidden; display: inline-block; }
+    .upload-btn { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+    .upload-btn-wrapper:hover .upload-btn { background: #e2e8f0; }
+    .upload-btn-wrapper input[type=file] { font-size: 100px; position: absolute; left: 0; top: 0; opacity: 0; cursor: pointer; }
+
+    .btn-save { width: 100%; padding: 15px; background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%); color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 8px 20px rgba(67, 24, 255, 0.3); transition: 0.3s; margin-top: 10px;}
+    .btn-save:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(67, 24, 255, 0.4); }
+
+    /* 右侧状态卡片 */
+    .status-card { text-align: center; }
+    .status-badge { display: inline-block; padding: 6px 15px; border-radius: 20px; font-size: 14px; font-weight: bold; margin-top: 15px; }
+    .status-active { background: #dcfce3; color: #16a34a; }
+    .status-review { background: #fef3c7; color: #d97706; }
+    
+    .info-list { margin-top: 25px; text-align: left; border-top: 1px dashed #e2e8f0; padding-top: 20px; }
+    .info-item { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; }
+    .info-label { color: #64748b; }
+    .info-value { color: #1e293b; font-weight: bold; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="settings-wrapper">
+    
+    <div class="card-panel">
+        <h3 class="panel-title"><i class="fa-solid fa-shop"></i> 店铺基础信息</h3>
+        
+        {% if messages %}
+            <div style="margin-bottom: 20px;">
+                {% for message in messages %}
+                    <div style="padding: 15px; background: {% if message.tags == 'error' %}#fee2e2{% else %}#dcfce3{% endif %}; color: {% if message.tags == 'error' %}#ef4444{% else %}#16a34a{% endif %}; border-radius: 10px; font-weight: bold;">
+                        {% if message.tags == 'error' %}<i class="fa-solid fa-triangle-exclamation"></i>{% else %}<i class="fa-solid fa-circle-check"></i>{% endif %}
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'merchant:shop_setting' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label>店铺 Logo</label>
+                <div class="logo-upload-area">
+                    <img id="logoPreview" src="{% if shop.logo %}{{ shop.logo.url }}{% else %}https://via.placeholder.com/100?text=Logo{% endif %}" class="logo-preview" alt="店铺Logo">
+                    <div>
+                        <div class="upload-btn-wrapper">
+                            <button type="button" class="upload-btn"><i class="fa-solid fa-cloud-arrow-up"></i> 点击更换 Logo</button>
+                            <input type="file" name="logo" id="logoInput" accept="image/*">
+                        </div>
+                        <p style="margin-top: 8px; font-size: 12px; color: #94a3b8;">支持 JPG, PNG 格式，建议尺寸 500x500 像素</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>店铺名称 <span style="color: #ef4444;">*</span></label>
+                <input type="text" name="name" value="{{ shop.name }}" required>
+            </div>
+
+            <div class="form-group">
+                <label>店铺简介 / 品牌故事</label>
+                <textarea name="description" placeholder="向买家介绍一下您的店铺特色吧...">{{ shop.description|default:"" }}</textarea>
+            </div>
+
+            <button type="submit" class="btn-save">保存所有修改</button>
+        </form>
+    </div>
+
+    <div class="card-panel status-card">
+        <img src="{% if shop.logo %}{{ shop.logo.url }}{% else %}https://via.placeholder.com/100?text=Logo{% endif %}" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; margin-bottom: 10px;">
+        <h3 style="color: #1e293b; margin-bottom: 5px;">{{ shop.name }}</h3>
+        <p style="color: #64748b; font-size: 13px;">店长：{{ shop.owner.username }}</p>
+        
+        <div class="status-badge {% if shop.status == 1 %}status-active{% else %}status-review{% endif %}">
+            {{ shop.get_status_display }}
+        </div>
+
+        <div class="info-list">
+            <div class="info-item">
+                <span class="info-label">入驻时间</span>
+                <span class="info-value">{{ shop.created_at|date:"Y-m-d" }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">在售商品数</span>
+                <span class="info-value">{{ shop.products.count }} 件</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">累计订单数</span>
+                <span class="info-value">{{ shop.orders.count }} 笔</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // JS 实现 Logo 选择后无刷新实时预览
+    document.getElementById('logoInput').addEventListener('change', function(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('logoPreview').src = e.target.result;
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+</script>
+{% endblock %}

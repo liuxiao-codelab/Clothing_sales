@@ -1,0 +1,159 @@
+{% extends 'Merchant/base.html' %}
+
+{% block title %}订单处理 - 商家控制台{% endblock %}
+{% block page_title %}订单处理与发货{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-dashboard { background: white; border-radius: 20px; padding: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+    
+    /* 顶部状态过滤 Tabs */
+    .status-tabs { display: flex; gap: 30px; border-bottom: 2px solid #f1f5f9; margin-bottom: 25px; }
+    .tab-item { padding: 10px 5px; color: #64748b; font-weight: bold; font-size: 16px; text-decoration: none; border-bottom: 3px solid transparent; transition: 0.3s; margin-bottom: -2px; }
+    .tab-item:hover { color: #4318FF; }
+    .tab-item.active { color: #4318FF; border-bottom-color: #4318FF; }
+
+    /* 订单卡片设计 */
+    .order-card { border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 20px; overflow: hidden; transition: 0.3s; }
+    .order-card:hover { border-color: #cbd5e1; box-shadow: 0 5px 15px rgba(0,0,0,0.03); }
+    
+    /* 卡片头部：订单号与时间 */
+    .order-header { background: #f8fafc; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    .order-meta { color: #475569; font-weight: bold; }
+    .order-meta span { margin-right: 20px; }
+    
+    /* 状态标签 */
+    .status-badge { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+    .status-2 { background: #e0f2fe; color: #0ea5e9; } /* 待发货 */
+    .status-3 { background: #fef3c7; color: #d97706; } /* 已发货 */
+    .status-4 { background: #dcfce3; color: #16a34a; } /* 已完成 */
+    .status-5 { background: #f1f5f9; color: #94a3b8; } /* 已取消 */
+
+    /* 卡片主体：网格布局分三列 */
+    .order-body { display: grid; grid-template-columns: 2fr 1.5fr 1fr; }
+    .body-col { padding: 20px; border-right: 1px solid #e2e8f0; }
+    .body-col:last-child { border-right: none; }
+    
+    /* 左侧：商品明细 */
+    .item-row { display: flex; gap: 15px; margin-bottom: 15px; align-items: center; }
+    .item-row:last-child { margin-bottom: 0; }
+    .item-img { width: 70px; height: 70px; border-radius: 8px; object-fit: cover; border: 1px solid #f1f5f9; }
+    .item-info { flex: 1; }
+    .item-title { font-size: 14px; font-weight: bold; color: #1e293b; margin-bottom: 4px; }
+    .item-sku { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+    .item-price { font-weight: bold; color: #e11d48; text-align: right; }
+    
+    /* 中间：买家与地址 */
+    .buyer-info h4 { font-size: 14px; color: #475569; margin-bottom: 8px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 5px; }
+    .buyer-address { font-size: 13px; color: #1e293b; line-height: 1.6; }
+    
+    /* 右侧：金额与操作 */
+    .action-col { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: #fafaf9; }
+    .total-amount { font-size: 18px; font-weight: 900; color: #e11d48; margin-bottom: 15px; }
+    
+    .btn-ship { background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(67, 24, 255, 0.3); transition: 0.3s; }
+    .btn-ship:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(67, 24, 255, 0.4); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="order-dashboard">
+    
+    {% if messages %}
+        <div style="margin-bottom: 20px;">
+            {% for message in messages %}
+                <div style="padding: 15px; background: {% if message.tags == 'error' %}#fee2e2{% else %}#dcfce3{% endif %}; color: {% if message.tags == 'error' %}#ef4444{% else %}#16a34a{% endif %}; border-radius: 10px; font-weight: bold;">
+                    {% if message.tags == 'error' %}
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    {% else %}
+                        <i class="fa-solid fa-circle-check"></i>
+                    {% endif %}
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="status-tabs">
+        <a href="{% url 'merchant:order_list' %}" class="tab-item {% if current_status == '' %}active{% endif %}">全部订单</a>
+        <a href="{% url 'merchant:order_list' %}?status=2" class="tab-item {% if current_status == '2' %}active{% endif %}">
+            待发货
+            {% if pending_ship_count > 0 %}
+                <span style="background: #ef4444; color: white; font-size: 11px; padding: 1px 6px; border-radius: 10px; vertical-align: super; font-weight: bold; box-shadow: 0 2px 5px rgba(239, 68, 68, 0.3);">
+                    {{ pending_ship_count }}
+                </span>
+            {% endif %}
+        </a>
+        <a href="{% url 'merchant:order_list' %}?status=3" class="tab-item {% if current_status == '3' %}active{% endif %}">已发货</a>
+        <a href="{% url 'merchant:order_list' %}?status=4" class="tab-item {% if current_status == '4' %}active{% endif %}">已完成</a>
+        <a href="{% url 'merchant:order_list' %}?status=5" class="tab-item {% if current_status == '5' %}active{% endif %}">已关闭</a>
+    </div>
+
+    {% if orders %}
+        {% for order in orders %}
+        <div class="order-card">
+            <div class="order-header">
+                <div class="order-meta">
+                    <span><i class="fa-solid fa-hashtag"></i> {{ order.order_number }}</span>
+                    <span><i class="fa-regular fa-clock"></i> {{ order.created_at|date:"Y-m-d H:i" }}</span>
+                    <span style="color: #94a3b8;"><i class="fa-solid fa-user"></i> 买家账号: {{ order.user.username }}</span>
+                </div>
+                <div class="status-badge status-{{ order.status }}">
+                    {{ order.get_status_display }}
+                </div>
+            </div>
+            
+            <div class="order-body">
+                <div class="body-col">
+                    {% for item in order.items.all %}
+                    <div class="item-row">
+                        <img src="{% if item.sku.image %}{{ item.sku.image.url }}{% else %}{{ item.sku.product.main_image.url }}{% endif %}" class="item-img" alt="商品">
+                        <div class="item-info">
+                            <div class="item-title">{{ item.sku.product.name }}</div>
+                            <span class="item-sku">{{ item.sku.color }} / {{ item.sku.size }}</span>
+                        </div>
+                        <div class="item-price">
+                            <div>¥ {{ item.price }}</div>
+                            <div style="color: #94a3b8; font-size: 12px; font-weight: normal;">x {{ item.quantity }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="body-col buyer-info">
+                    <h4><i class="fa-solid fa-location-dot" style="color: #0ea5e9;"></i> 收货信息</h4>
+                    <div class="buyer-address">{{ order.shipping_address }}</div>
+                </div>
+                
+                <div class="body-col action-col">
+                    <div style="font-size: 13px; color: #64748b; margin-bottom: 5px;">实付总金额</div>
+                    <div class="total-amount">¥ {{ order.total_amount }}</div>
+                    
+                    {% if order.status == 2 %}
+                        <form method="post" action="{% url 'merchant:order_list' %}" onsubmit="return confirm('请确认已将包裹打包并交给快递公司，确定要标记为【已发货】吗？');">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="ship">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <input type="hidden" name="current_status" value="{{ current_status }}">
+                            <button type="submit" class="btn-ship"><i class="fa-solid fa-truck-fast"></i> 立即发货</button>
+                        </form>
+                    {% elif order.status == 3 %}
+                        <div style="color: #d97706; font-size: 13px; font-weight: bold;"><i class="fa-solid fa-box-open"></i> 包裹运送中<br>等待买家收货</div>
+                    {% elif order.status == 4 %}
+                        <div style="color: #16a34a; font-size: 13px; font-weight: bold;"><i class="fa-solid fa-check-double"></i> 交易圆满成功</div>
+                    {% elif order.status == 5 %}
+                        <div style="color: #94a3b8; font-size: 13px; font-weight: bold;"><i class="fa-solid fa-ban"></i> 交易已关闭</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div style="text-align: center; padding: 60px 0; color: #94a3b8;">
+            <i class="fa-solid fa-inbox" style="font-size: 60px; color: #cbd5e1; margin-bottom: 15px;"></i>
+            <h3>该状态下暂无订单数据</h3>
+            <p>去其他状态标签下看看吧</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

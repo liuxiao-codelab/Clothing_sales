@@ -1,0 +1,146 @@
+{% extends 'User/base.html' %}
+
+{% block title %}发表评价 - ClothStore{% endblock %}
+
+{% block extra_css %}
+<style>
+    .review-wrapper { max-width: 800px; margin: 40px auto; padding: 0 20px; }
+    .page-title { font-size: 24px; color: #1e293b; font-weight: 900; margin-bottom: 30px; display: flex; align-items: center; gap: 10px; }
+    
+    .review-card { background: white; border-radius: 15px; padding: 25px; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+    
+    /* 商品信息精简栏 */
+    .product-bar { display: flex; gap: 15px; align-items: center; padding-bottom: 20px; border-bottom: 1px dashed #e2e8f0; margin-bottom: 20px; }
+    .product-bar img { width: 60px; height: 60px; border-radius: 10px; object-fit: cover; border: 1px solid #f1f5f9; }
+    .product-info { flex: 1; }
+    .product-title { font-weight: bold; color: #1e293b; margin-bottom: 5px; font-size: 15px;}
+    .product-sku { font-size: 13px; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 5px; display: inline-block;}
+
+    /* 动态星级评分交互区 */
+    .rating-section { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+    .rating-label { font-weight: bold; color: #475569; }
+    .star-container { display: flex; gap: 5px; font-size: 26px; cursor: pointer; color: #e2e8f0; position: relative; }
+    .star-container i { transition: transform 0.1s; }
+    .star-container i:hover { transform: scale(1.1); }
+    .rating-value-display { font-size: 18px; font-weight: 900; color: #fbbf24; width: 60px; text-align: center; }
+
+    /* 评价内容输入框 */
+    .review-textarea { width: 100%; padding: 15px; border: 2px solid #e2e8f0; border-radius: 10px; outline: none; font-size: 14px; resize: vertical; min-height: 120px; background: #f8fafc; transition: 0.3s; }
+    .review-textarea:focus { border-color: #a855f7; background: white; box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.1); }
+
+    .btn-submit { width: 100%; padding: 15px; background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%); color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 8px 20px rgba(168, 85, 247, 0.3); transition: 0.3s; margin-top: 10px; }
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(168, 85, 247, 0.4); }
+    
+    .already-reviewed { background: #f0fdf4; color: #10b981; padding: 15px; border-radius: 10px; font-weight: bold; text-align: center; border: 1px solid #dcfce3; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="review-wrapper">
+    <h2 class="page-title"><i class="fa-solid fa-pen-nib" style="color: #a855f7;"></i> 发表评价</h2>
+    <p style="color: #64748b; margin-bottom: 20px;">订单号：{{ order.order_number }}</p>
+
+    <form method="post" action="{% url 'user:review_submit' order.id %}">
+        {% csrf_token %}
+        
+        {% for item in items %}
+        <div class="review-card">
+            <div class="product-bar">
+                <img src="{% if item.sku.image %}{{ item.sku.image.url }}{% else %}{{ item.sku.product.main_image.url }}{% endif %}">
+                <div class="product-info">
+                    <div class="product-title">{{ item.sku.product.name }}</div>
+                    <div class="product-sku">{{ item.sku.color }} / {{ item.sku.size }}</div>
+                </div>
+            </div>
+
+            {% if item.sku.product.id in reviewed_product_ids %}
+                <div class="already-reviewed"><i class="fa-solid fa-check-double"></i> 您已经对该商品发表过评价啦！</div>
+            {% else %}
+                <div class="rating-section">
+                    <span class="rating-label">综合评分：</span>
+                    <div class="star-container js-star-container" data-item-id="{{ item.id }}" data-locked-val="5.0">
+                        <input type="hidden" name="rating_{{ item.id }}" class="rating-input" value="5.0">
+                        <i class="fa-solid fa-star" style="color: #fbbf24;"></i>
+                        <i class="fa-solid fa-star" style="color: #fbbf24;"></i>
+                        <i class="fa-solid fa-star" style="color: #fbbf24;"></i>
+                        <i class="fa-solid fa-star" style="color: #fbbf24;"></i>
+                        <i class="fa-solid fa-star" style="color: #fbbf24;"></i>
+                    </div>
+                    <div class="rating-value-display" id="display_{{ item.id }}">5.0 分</div>
+                </div>
+
+                <textarea name="content_{{ item.id }}" class="review-textarea" placeholder="衣服面料如何？版型好看吗？写下您的真实感受，帮助其他买家参考~ (选填)" required></textarea>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        {% if items|length > reviewed_product_ids|length %}
+        <button type="submit" class="btn-submit">提交全部评价</button>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 极其丝滑的全星/半星动态交互逻辑
+    document.querySelectorAll('.js-star-container').forEach(container => {
+        const stars = container.querySelectorAll('i');
+        const input = container.querySelector('.rating-input');
+        const displayId = container.getAttribute('data-item-id');
+        const display = document.getElementById(`display_${displayId}`);
+
+        // 渲染星星的视觉效果
+        const renderStars = (val) => {
+            stars.forEach((star, index) => {
+                // 重置类名和颜色
+                star.className = 'fa-star';
+                star.style.color = '#e2e8f0';
+
+                if (val >= index + 1) {
+                    star.classList.add('fa-solid'); // 全星
+                    star.style.color = '#fbbf24';
+                } else if (val >= index + 0.5) {
+                    star.classList.add('fa-solid', 'fa-star-half-stroke'); // 半星
+                    star.style.color = '#fbbf24';
+                } else {
+                    star.classList.add('fa-regular'); // 空星
+                }
+            });
+            display.innerText = val.toFixed(1) + ' 分';
+        };
+
+        stars.forEach((star, index) => {
+            // 鼠标移动时动态预览（判定左半边还是右半边）
+            star.addEventListener('mousemove', function(e) {
+                const rect = star.getBoundingClientRect();
+                // 如果鼠标 X 坐标在星星中线左侧，算半星；否则算全星
+                const isHalf = (e.clientX - rect.left) < (rect.width / 2);
+                const hoverVal = index + (isHalf ? 0.5 : 1.0);
+                renderStars(hoverVal);
+            });
+
+            // 鼠标点击时锁定分数
+            star.addEventListener('click', function(e) {
+                const rect = star.getBoundingClientRect();
+                const isHalf = (e.clientX - rect.left) < (rect.width / 2);
+                const finalVal = index + (isHalf ? 0.5 : 1.0);
+                
+                container.setAttribute('data-locked-val', finalVal); // 更新锁定值
+                input.value = finalVal; // 赋给隐藏表单
+                renderStars(finalVal);
+                
+                // 加一个微小的震动反馈动画
+                star.style.transform = 'scale(1.2)';
+                setTimeout(() => star.style.transform = 'scale(1)', 150);
+            });
+        });
+
+        // 鼠标移出容器时，恢复到锁定的分数
+        container.addEventListener('mouseleave', function() {
+            const lockedVal = parseFloat(container.getAttribute('data-locked-val'));
+            renderStars(lockedVal);
+        });
+    });
+</script>
+{% endblock %}

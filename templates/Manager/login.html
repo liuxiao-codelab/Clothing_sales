@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统管理中心登录 - ClothStore</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'PingFang SC', sans-serif;
+            background: #0f172a; /* 深邃蓝黑背景 */
+            color: #f8fafc;
+            display: flex; justify-content: center; align-items: center; height: 100vh;
+        }
+
+        .admin-login-card {
+            background: #1e293b;
+            padding: 50px 40px;
+            border-radius: 20px;
+            width: 420px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border: 1px solid #334155;
+            animation: fadeIn 0.6s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+        .logo-area { text-align: center; margin-bottom: 40px; }
+        .logo-area i { font-size: 50px; color: #38bdf8; margin-bottom: 15px; text-shadow: 0 0 20px rgba(56, 189, 248, 0.4); }
+        .logo-area h2 { font-size: 24px; letter-spacing: 2px; font-weight: 900; }
+        .logo-area p { color: #64748b; font-size: 14px; margin-top: 10px; font-weight: bold; }
+
+        /* 深色输入框 */
+        .input-group { position: relative; margin-bottom: 25px; }
+        .input-group i { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 16px; }
+        .input-group input {
+            width: 100%; padding: 16px 16px 16px 50px;
+            background: #0f172a; border: 2px solid #334155;
+            border-radius: 12px; color: #f8fafc; font-size: 15px;
+            outline: none; transition: 0.3s; font-weight: bold;
+        }
+        .input-group input:focus { border-color: #38bdf8; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.1); }
+
+        /* 登录按钮 */
+        .submit-btn {
+            width: 100%; padding: 16px; margin-top: 10px;
+            background: #38bdf8; color: #0f172a;
+            border: none; border-radius: 12px; font-size: 16px; font-weight: 900;
+            cursor: pointer; transition: 0.3s; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3);
+        }
+        .submit-btn:hover { background: #0284c7; color: white; transform: translateY(-2px); }
+
+        /* 错误提示 */
+        .messages-wrapper { margin-bottom: 25px; }
+        .beautiful-alert {
+            display: flex; align-items: center; gap: 10px;
+            padding: 14px 18px; border-radius: 10px; font-size: 14px; font-weight: bold;
+        }
+        .beautiful-alert.error { background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); }
+    </style>
+</head>
+<body>
+
+    <div class="admin-login-card">
+        <div class="logo-area">
+            <i class="fa-solid fa-shield-halved"></i>
+            <h2>系统管理中心</h2>
+            <p>INTERNAL ACCESS ONLY</p>
+        </div>
+
+        {% if messages %}
+            <div class="messages-wrapper">
+                {% for message in messages %}
+                    <div class="beautiful-alert {% if message.tags %}{{ message.tags }}{% endif %}">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>{{ message }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'manager:login' %}">
+            {% csrf_token %}
+
+            <div class="input-group">
+                <input type="text" name="username" placeholder="管理员身份账号 (工号)" required>
+                <i class="fa-solid fa-user-shield"></i>
+            </div>
+
+            <div class="input-group">
+                <input type="password" name="password" placeholder="最高权限安全密码" required>
+                <i class="fa-solid fa-lock"></i>
+            </div>
+
+            <button type="submit" class="submit-btn">授权登录系统</button>
+        </form>
+    </div>
+
+</body>
+</html>

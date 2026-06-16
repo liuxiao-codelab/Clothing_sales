@@ -1,0 +1,192 @@
+{% extends 'Merchant/base.html' %}
+
+{% block title %}商品管理 - 商家控制台{% endblock %}
+{% block page_title %}商品管理与维护{% endblock %}
+
+{% block extra_css %}
+<style>
+    .list-container { background: white; border-radius: 20px; padding: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+    
+    .modern-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .modern-table th { padding: 15px; color: #64748b; font-size: 14px; font-weight: bold; border-bottom: 2px solid #f1f5f9; background: #f8fafc; }
+    .modern-table th:first-child { border-top-left-radius: 10px; }
+    .modern-table th:last-child { border-top-right-radius: 10px; }
+    .modern-table td { padding: 15px; color: #1e293b; font-size: 15px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .modern-table tr:hover { background: #f8fafc; }
+
+    .prod-info { display: flex; align-items: center; gap: 15px; }
+    .prod-img { width: 60px; height: 60px; border-radius: 10px; object-fit: cover; border: 1px solid #e2e8f0; }
+    .prod-title { font-weight: bold; color: #1e293b; margin-bottom: 5px; }
+    .prod-cat { font-size: 12px; background: #e2e8f0; color: #475569; padding: 2px 8px; border-radius: 5px; }
+
+    .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+    .status-active { background: #dcfce3; color: #16a34a; }
+    .status-inactive { background: #fee2e2; color: #ef4444; }
+
+    .action-btns { display: flex; gap: 8px; }
+    .btn { padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: bold; transition: 0.3s; border: none; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+
+    .btn-view { background: #f3e8ff; color: #a855f7; }
+    .btn-view:hover { background: #a855f7; color: white; }
+
+    .btn-edit { background: #e0f2fe; color: #0ea5e9; }
+    .btn-edit:hover { background: #0ea5e9; color: white; }
+
+    .btn-toggle-off { background: #fff0f2; color: #e11d48; border: 1px solid #ffe4e6; }
+    .btn-toggle-on { background: #f0fdf4; color: #16a34a; border: 1px solid #dcfce3; }
+
+    /* ================= SKU 弹窗样式 ================= */
+    .modal-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(5px);
+        display: none; align-items: center; justify-content: center; z-index: 9999;
+        opacity: 0; transition: opacity 0.3s ease;
+    }
+    .modal-overlay.active { display: flex; opacity: 1; }
+    .modal-content {
+        background: white; width: 600px; border-radius: 20px; padding: 30px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        transform: translateY(20px); transition: transform 0.3s ease;
+    }
+    .modal-overlay.active .modal-content { transform: translateY(0); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px;}
+    .modal-header h3 { font-size: 18px; color: #1e293b; margin: 0; }
+    .btn-close-modal { background: #f1f5f9; border: none; width: 35px; height: 35px; border-radius: 50%; font-size: 16px; color: #64748b; cursor: pointer; transition: 0.2s;}
+    .btn-close-modal:hover { background: #fee2e2; color: #ef4444; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="list-container">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+        <h3>全部商品 ({{ products.count }})</h3>
+        <a href="{% url 'merchant:product_publish' %}" style="background: #4318FF; color: white; padding: 10px 20px; border-radius: 10px; text-decoration: none; font-weight: bold;"><i class="fa-solid fa-plus"></i> 发布新商品</a>
+    </div>
+
+    <table class="modern-table">
+        <thead>
+            <tr style="text-align: center;">
+                <th>商品信息</th>
+                <th>起售价</th>
+                <th>总库存</th>
+                <th>发布时间</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for product in products %}
+            <tr>
+                <td>
+                    <div class="prod-info">
+                        <img src="{{ product.main_image.url }}" class="prod-img">
+                        <div>
+                            <div class="prod-title">{{ product.name }}</div>
+                            <span class="prod-cat">{{ product.category.parent.name }} > {{ product.category.name }}</span>
+                        </div>
+                    </div>
+                </td>
+                <td style="color: #e11d48; font-weight: bold;text-align: center;">¥ {{ product.min_price|default:"0.00"|floatformat:"2" }}</td>
+                <td style="text-align: center;">{{ product.total_stock|default:0 }} 件</td>
+                <td style="color: #64748b; font-size: 13px;text-align: center;">{{ product.created_at|date:"Y-m-d" }}</td>
+                <td style="text-align: center;">
+                    {% if product.is_active %}
+                        <span class="status-badge status-active">售卖中</span>
+                    {% else %}
+                        <span class="status-badge status-inactive">已下架</span>
+                    {% endif %}
+                </td>
+                <td >
+                    <div class="action-btns">
+                        <button class="btn btn-view" onclick="openSkuModal({{ product.sku_json }})"><i class="fa-solid fa-eye"></i> 查看</button>
+
+                        <a href="{% url 'merchant:product_edit' product.id %}" class="btn btn-edit"><i class="fa-solid fa-pen-to-square"></i> 编辑</a>
+
+                        <form method="post" action="{% url 'merchant:product_toggle' product.id %}" style="margin: 0;">
+                            {% csrf_token %}
+                            {% if product.is_active %}
+                                <button type="submit" class="btn btn-toggle-off" onclick="return confirm('确认下架吗？');"><i class="fa-solid fa-eye-slash"></i> 下架</button>
+                            {% else %}
+                                <button type="submit" class="btn btn-toggle-on"><i class="fa-solid fa-eye"></i> 上架</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 50px; color: #94a3b8;">还没有发布过商品哦，赶快去发布吧！</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div id="skuModal" class="modal-overlay">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-layer-group" style="color: #a855f7;"></i> 款式及库存详情</h3>
+            <button class="btn-close-modal" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>颜色</th>
+                    <th>尺码</th>
+                    <th>单价 (元)</th>
+                    <th>剩余库存</th>
+                    <th>累计销量</th>
+                </tr>
+            </thead>
+            <tbody id="skuTableBody">
+                </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const modal = document.getElementById('skuModal');
+    const tbody = document.getElementById('skuTableBody');
+
+    // 打开弹窗并渲染数据
+    function openSkuModal(skuData) {
+        tbody.innerHTML = ''; // 清空旧数据
+
+        if (skuData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">暂无规格数据</td></tr>';
+        } else {
+            skuData.forEach(sku => {
+                // 库存为0时标红报警
+                const stockHtml = sku.stock === 0 ? `<span style="color:#ef4444; font-weight:bold;">0 (已售罄)</span>` : sku.stock;
+
+                const tr = `
+                    <tr>
+                        <td style="font-weight:bold; color:#1e293b;">${sku.color}</td>
+                        <td>${sku.size}</td>
+                        <td style="color:#e11d48; font-weight:bold;">¥ ${sku.price.toFixed(2)}</td>
+                        <td>${stockHtml}</td>
+                        <td style="color:#10b981; font-weight:bold;">${sku.sales} 件</td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', tr);
+            });
+        }
+
+        modal.classList.add('active');
+    }
+
+    // 关闭弹窗
+    function closeModal() {
+        modal.classList.remove('active');
+    }
+
+    // 点击弹窗外部空白处也可关闭
+    window.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+</script>
+{% endblock %}

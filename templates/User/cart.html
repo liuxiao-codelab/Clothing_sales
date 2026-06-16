@@ -1,0 +1,157 @@
+{% extends 'User/base.html' %}
+
+{% block title %}我的购物车 - ClothStore{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cart-container { max-width: 1000px; margin: 40px auto; padding: 0 20px; margin-bottom: 120px; }
+    .page-title { font-size: 24px; color: #1e293b; font-weight: 900; margin-bottom: 30px; display: flex; align-items: center; gap: 10px; }
+    
+    .cart-card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; display: flex; align-items: center; gap: 20px; transition: 0.3s; }
+    .cart-card:hover { border-color: #a1c4fd; }
+    
+    /* 自定义复选框 */
+    .cart-checkbox { transform: scale(1.4); accent-color: #4318FF; cursor: pointer; }
+    
+    .item-img { width: 100px; height: 100px; border-radius: 10px; object-fit: cover; border: 1px solid #f1f5f9; }
+    .item-info { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .item-shop { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 5px; align-self: flex-start; }
+    .item-title { font-size: 16px; font-weight: bold; color: #1e293b; margin: 0; }
+    .item-sku { font-size: 13px; color: #94a3b8; }
+    .item-price { font-size: 18px; font-weight: 900; color: #e11d48; }
+    
+    .action-area { display: flex; flex-direction: column; align-items: flex-end; gap: 15px; }
+    .btn-delete { color: #94a3b8; background: none; border: none; font-size: 18px; cursor: pointer; transition: 0.2s; }
+    .btn-delete:hover { color: #ef4444; }
+    
+    .qty-box { display: flex; align-items: center; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; height: 35px; }
+    .qty-btn { width: 30px; height: 100%; background: #f8fafc; border: none; font-size: 16px; color: #475569; cursor: pointer; }
+    .qty-btn:hover { background: #e2e8f0; }
+    .qty-input { width: 45px; height: 100%; border: none; text-align: center; font-size: 14px; font-weight: bold; border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; outline: none; background: white; pointer-events: none; }
+
+    /* 底部悬浮结算条 */
+    .checkout-bar { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 100%; max-width: 1000px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 20px; padding: 15px 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+    .bar-left { display: flex; align-items: center; gap: 20px; font-weight: bold; color: #475569; }
+    .bar-right { display: flex; align-items: center; gap: 20px; }
+    .total-price { font-size: 24px; color: #e11d48; font-weight: 900; }
+    .btn-checkout { background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%); color: white; border: none; padding: 15px 40px; border-radius: 50px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 8px 20px rgba(67, 24, 255, 0.3); transition: 0.3s; }
+    .btn-checkout:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(67, 24, 255, 0.4); }
+    .btn-checkout:disabled { background: #cbd5e1; box-shadow: none; cursor: not-allowed; transform: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cart-container">
+    <h2 class="page-title"><i class="fa-solid fa-cart-shopping" style="color: #4318FF;"></i> 我的购物车 ({{ cart_items.count }})</h2>
+    
+    <form method="post" action="{% url 'user:checkout' %}" id="checkoutForm">
+        {% csrf_token %}
+        
+        {% if cart_items %}
+            {% for item in cart_items %}
+            <div class="cart-card">
+                <input type="checkbox" name="cart_item_ids" value="{{ item.id }}" class="cart-checkbox item-check" data-price="{{ item.sku.price }}" data-qty="{{ item.quantity }}" onchange="calcTotal()">
+                
+                <img src="{% if item.sku.image %}{{ item.sku.image.url }}{% else %}{{ item.sku.product.main_image.url }}{% endif %}" class="item-img" alt="商品">
+                
+                <div class="item-info">
+                    <span class="item-shop"><i class="fa-solid fa-store"></i> {{ item.sku.product.shop.name }}</span>
+                    <a href="{% url 'user:product_detail' item.sku.product.id %}" class="item-title" style="text-decoration: none;">{{ item.sku.product.name }}</a>
+                    <span class="item-sku">规格：{{ item.sku.color }} / {{ item.sku.size }}</span>
+                    <span class="item-price">¥ {{ item.sku.price }}</span>
+                </div>
+                
+                <div class="action-area">
+                    <button type="button" class="btn-delete" onclick="updateCart('{{ item.id }}', 'delete')"><i class="fa-solid fa-trash-can"></i></button>
+                    <div class="qty-box">
+                        <button type="button" class="qty-btn" onclick="updateCart('{{ item.id }}', 'sub')">-</button>
+                        <input type="text" class="qty-input" value="{{ item.quantity }}">
+                        <button type="button" class="qty-btn" onclick="updateCart('{{ item.id }}', 'add')">+</button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+            
+            <div class="checkout-bar">
+                <div class="bar-left">
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" class="cart-checkbox" id="selectAll" onchange="toggleAll(this)"> 全选
+                    </label>
+                </div>
+                <div class="bar-right">
+                    <div>
+                        <span style="color: #64748b; font-size: 14px;">合计：</span>
+                        <span class="total-price">¥ <span id="totalAmount">0.00</span></span>
+                    </div>
+                    <button type="submit" class="btn-checkout" id="checkoutBtn" disabled>去结算 (<span id="selectedCount">0</span>)</button>
+                </div>
+            </div>
+            
+        {% else %}
+            <div style="text-align: center; padding: 80px 0; background: white; border-radius: 20px;">
+                <i class="fa-solid fa-cart-arrow-down" style="font-size: 60px; color: #cbd5e1; margin-bottom: 20px;"></i>
+                <h3 style="color: #475569; margin-bottom: 10px;">购物车空空如也</h3>
+                <a href="{% url 'user:index' %}" style="display: inline-block; padding: 12px 30px; background: #1e293b; color: white; border-radius: 8px; text-decoration: none; font-weight: bold;">去挑选商品</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // JS 动态计算总价
+    function calcTotal() {
+        let total = 0;
+        let count = 0;
+        const checkboxes = document.querySelectorAll('.item-check');
+        
+        checkboxes.forEach(cb => {
+            if (cb.checked) {
+                const price = parseFloat(cb.getAttribute('data-price'));
+                const qty = parseInt(cb.getAttribute('data-qty'));
+                total += price * qty;
+                count += 1;
+            }
+        });
+        
+        document.getElementById('totalAmount').innerText = total.toFixed(2);
+        document.getElementById('selectedCount').innerText = count;
+        
+        // 如果没有选东西，禁用结算按钮
+        const checkoutBtn = document.getElementById('checkoutBtn');
+        if (count > 0) {
+            checkoutBtn.disabled = false;
+        } else {
+            checkoutBtn.disabled = true;
+        }
+        
+        // 联动全选按钮状态
+        document.getElementById('selectAll').checked = (count === checkboxes.length && count > 0);
+    }
+
+    // 全选/反选逻辑
+    function toggleAll(source) {
+        document.querySelectorAll('.item-check').forEach(cb => {
+            cb.checked = source.checked;
+        });
+        calcTotal();
+    }
+
+    // 后台无刷新更新数量和删除
+    function updateCart(itemId, action) {
+        fetch("{% url 'user:update_cart' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: `item_id=${itemId}&action=${action}`
+        }).then(response => {
+            if(response.ok) {
+                window.location.reload(); // 刷新页面重新渲染价格
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}潮流服饰商城{% endblock %}</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* 全局基础样式 */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #f8f9fa; /* 现代电商常用的淡灰背景，突出商品卡片 */
+            color: #2d3436;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ================= 顶部导航栏 ================= */
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 15px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            padding: 15px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .nav-left { display: flex; align-items: center; gap: 40px; }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff6b81;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* 导航菜单 */
+        .nav-links { display: flex; gap: 25px; align-items: center; }
+        .nav-links a {
+            text-decoration: none;
+            color: #2d3436; /* 颜色加深，原为 #636e72 */
+            font-weight: 600; /* 字重加粗，原为 500 */
+            font-size: 16px;  /* 字体稍微放大 */
+            letter-spacing: 0.5px; /* 增加一点字间距，提升高级感 */
+            transition: color 0.3s;
+        }
+        .nav-links a:hover { color: #ff6b81; }
+
+        /* 搜索框 */
+        .search-bar {
+            display: flex;
+            align-items: center;
+            background: #f1f2f6;
+            border-radius: 20px;
+            padding: 5px 15px;
+            width: 300px;
+        }
+        .search-bar input {
+            border: none;
+            background: transparent;
+            outline: none;
+            padding: 8px;
+            width: 100%;
+        }
+        .search-bar i { color: #a4b0be; cursor: pointer; }
+
+        /* 导航右侧（用户操作区） */
+        .nav-right { display: flex; align-items: center; gap: 20px; }
+        .nav-action {
+            text-decoration: none;
+            color: #2d3436;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 12px;
+            gap: 5px;
+            transition: color 0.3s;
+        }
+        .nav-action i { font-size: 18px; }
+        .nav-action:hover { color: #ff6b81; }
+
+        /* 特殊按钮：免费开店 */
+        .btn-merchant {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white !important;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(79, 172, 254, 0.3);
+            flex-direction: row;
+        }
+        .btn-merchant:hover { transform: translateY(-2px); }
+
+        /* ================= 中间内容区 ================= */
+        .main-content {
+            flex: 1; /* 撑开中间区域，把 footer 挤到底部 */
+            padding: 30px 50px;
+        }
+
+        /* ================= 底部版权栏 ================= */
+        .footer {
+            background: #fff;
+            padding: 30px 50px;
+            text-align: center;
+            color: #a4b0be;
+            font-size: 14px;
+            border-top: 1px solid #f1f2f6;
+            margin-top: auto;
+        }
+
+        /* 留给子页面写自己专属 CSS 的坑位 */
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="nav-left">
+            <a href="{% url 'user:index' %}" class="logo">
+                <i class="fa-solid fa-shirt"></i> ClothStore
+            </a>
+            <nav class="nav-links">
+                <a href="{% url 'user:index' %}">首页</a>
+                <a href="{% url 'user:index' %}?category=男装">男装</a>
+                <a href="{% url 'user:index' %}?category=女装">女装</a>
+                <a href="{% url 'user:index' %}?new=1">新品首发</a>
+            </nav>
+        </div>
+
+        <form class="search-bar" method="GET" action="{% url 'user:index' %}">
+            <input type="text" name="q" placeholder="搜索潮流单品..." value="{{ request.GET.q }}">
+            <button type="submit" style="background: none; border: none; outline: none; cursor: pointer;">
+                <i class="fa-solid fa-magnifying-glass" style="color: #a4b0be; font-size: 16px;"></i>
+            </button>
+        </form>
+
+        <div class="nav-right">
+            {% if request.user.is_authenticated %}
+                <a href="{% url 'user:profile' %}" class="nav-action" style="color: #ff6b81;">
+                    <i class="fa-regular fa-id-card"></i> 个人中心
+                </a>
+                
+                <a href="{% url 'user:cart' %}" class="nav-action" style="color: #ff5000;">
+                    <i class="fa-solid fa-cart-shopping"></i> 购物车
+                </a>
+
+                <a href="{% url 'user:order_list' %}" class="nav-action" style="color: #0ea5e9;">
+                    <i class="fa-solid fa-clipboard-list"></i> 我的订单
+                </a>
+
+                {% if request.user.role == 0 %}
+                    <a href="{% url 'user:apply_shop' %}" class="nav-action btn-merchant">
+                        <i class="fa-solid fa-store"></i> 免费开店
+                    </a>
+                {% elif request.user.role == 1 %}
+                    <a href="{% url 'merchant:index' %}" class="nav-action btn-merchant" style="background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%);">
+                        <i class="fa-solid fa-shop-lock"></i> 商家后台
+                    </a>
+                {% endif %}
+
+                <a href="{% url 'user:logout' %}" class="nav-action" style="color: #64748b;">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> 退出
+                </a>
+            {% else %}
+                <a href="{% url 'user:login' %}" class="nav-action">
+                    <i class="fa-regular fa-user"></i> 登录
+                </a>
+                <a href="{% url 'user:register' %}" class="nav-action">
+                    <i class="fa-solid fa-user-plus"></i> 注册
+                </a>
+            {% endif %}
+        </div>
+    </header>
+
+    <main class="main-content">
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2026 ClothStore 潮流服饰商城. All Rights Reserved.</p>
+        <p style="margin-top: 10px;">基于 Python & Django 构建</p>
+    </footer>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

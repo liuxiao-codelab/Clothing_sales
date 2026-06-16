@@ -1,0 +1,233 @@
+{% extends 'Manager/base.html' %}
+
+{% block page_title %}全平台订单总览{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ================= 顶部搜索工具栏优化 ================= */
+    .filter-toolbar {
+        width: 100%; /* 强制占据整个宽度 */
+        background: white;
+        border-radius: 16px;
+        padding: 20px 25px; /* 增加内边距让内部元素不拥挤 */
+        box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+        margin-bottom: 35px; /* 【重点拉开间距】：增加底部间距，不和下面的卡片连在一起 */
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        border: 1px solid #e2e8f0;
+    }
+
+    .filter-input {
+        flex: 1; /* 自动撑满剩余宽度 */
+        padding: 12px 15px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 14px;
+        outline: none;
+        transition: 0.3s;
+    }
+    .filter-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+
+    .filter-select {
+        width: 180px;
+        padding: 12px 15px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        outline: none;
+    }
+
+    /* 搜索按钮 */
+    .btn-search {
+        background: #1e293b;
+        color: white;
+        border: none;
+        padding: 12px 25px;
+        border-radius: 8px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+    .btn-search:hover { background: #334155; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+
+    /* 【新增】重置按钮样式 */
+    .btn-reset {
+        background: #f1f5f9;
+        color: #64748b;
+        border: 1px solid #e2e8f0;
+        padding: 11px 20px;
+        border-radius: 8px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.3s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .btn-reset:hover { background: #e2e8f0; color: #334155; }
+
+    /* ================= 订单大卡片 ================= */
+    .order-card {
+        background: white; border-radius: 16px; border: 1px solid #e2e8f0;
+        margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); overflow: hidden;
+    }
+
+    /* 订单头部信息 (常驻) */
+    .order-header {
+        padding: 20px 25px; background: #f8fafc; display: flex;
+        justify-content: space-between; align-items: center; border-bottom: 1px dashed #cbd5e1;
+    }
+    .order-meta { display: flex; gap: 30px; font-size: 14px; color: #475569; }
+    .order-meta strong { color: #1e293b; }
+
+    /* 状态徽章体系 */
+    .badge { padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+    .bg-pending { background: #fef08a; color: #854d0e; } /* 待支付 */
+    .bg-shipping { background: #bfdbfe; color: #1e40af; } /* 待发货 */
+    .bg-shipped { background: #e9d5ff; color: #6b21a8; } /* 已发货 */
+    .bg-done { background: #dcfce7; color: #16a34a; } /* 已完成 */
+    .bg-cancel { background: #fee2e2; color: #dc2626; } /* 已取消 */
+
+    /* 订单主体与操作区 */
+    .order-body { padding: 25px; display: flex; justify-content: space-between; align-items: center; }
+    .buyer-seller-info { display: flex; gap: 40px; }
+    .info-block h4 { font-size: 13px; color: #94a3b8; margin-bottom: 5px; text-transform: uppercase; }
+    .info-block p { font-size: 15px; font-weight: bold; color: #334155; display: flex; align-items: center; gap: 8px; }
+
+    .amount-display { font-size: 24px; font-weight: 900; color: #ef4444; }
+
+    .action-btns { display: flex; gap: 10px; }
+    .btn-detail { background: #f1f5f9; color: #334155; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+    .btn-detail:hover { background: #e2e8f0; }
+    .btn-danger { background: #fee2e2; color: #ef4444; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+    .btn-danger:hover { background: #ef4444; color: white; }
+
+    /* 订单明细抽屉 (默认隐藏) */
+    .order-items-drawer {
+        max-height: 0; overflow: hidden; transition: max-height 0.5s ease, padding 0.5s ease;
+        background: #ffffff;
+    }
+    .order-items-drawer.open { padding: 20px 25px; max-height: 1000px; border-top: 1px solid #f1f5f9; }
+
+    .item-row { display: flex; align-items: center; gap: 15px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+    .item-row:last-child { border-bottom: none; }
+    .item-img { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; border: 1px solid #e2e8f0; }
+    .item-info { flex: 1; }
+    .item-info h5 { font-size: 14px; color: #1e293b; margin-bottom: 4px; }
+    .item-info span { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;}
+    .item-price { font-weight: bold; color: #334155; }
+</style>
+{% endblock %}
+
+{% block content %}
+<form class="filter-toolbar" method="GET" action="{% url 'manager:order_manage' %}">
+    <i class="fa-solid fa-magnifying-glass" style="color: #94a3b8; font-size: 18px;"></i>
+    <input type="text" name="keyword" class="filter-input" placeholder="输入订单号 / 买家用户名 / 店铺名称检索..." value="{{ keyword }}">
+
+    <select name="status" class="filter-select">
+        <option value="">-- 所有订单状态 --</option>
+        {% for val, name in status_choices %}
+            <option value="{{ val }}" {% if status_filter == val|stringformat:"s" %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+    </select>
+
+    <button type="submit" class="btn-search">检索订单</button>
+    <a href="{% url 'manager:order_manage' %}" class="btn-reset">
+        <i class="fa-solid fa-rotate-right"></i> 重置
+    </a>
+</form>
+
+{% if orders %}
+    {% for order in orders %}
+    <div class="order-card">
+        <div class="order-header">
+            <div class="order-meta">
+                <span>订单号: <strong>{{ order.order_number }}</strong></span>
+                <span>创建时间: <strong>{{ order.created_at|date:"Y-m-d H:i:s" }}</strong></span>
+            </div>
+            <div>
+                {% if order.status == 1 %}<span class="badge bg-pending"><i class="fa-regular fa-clock"></i> 待支付</span>{% endif %}
+                {% if order.status == 2 %}<span class="badge bg-shipping"><i class="fa-solid fa-box"></i> 待发货</span>{% endif %}
+                {% if order.status == 3 %}<span class="badge bg-shipped"><i class="fa-solid fa-truck-fast"></i> 已发货</span>{% endif %}
+                {% if order.status == 4 %}<span class="badge bg-done"><i class="fa-solid fa-check-double"></i> 已完成</span>{% endif %}
+                {% if order.status == 5 %}<span class="badge bg-cancel"><i class="fa-solid fa-xmark"></i> 已取消</span>{% endif %}
+            </div>
+        </div>
+
+        <div class="order-body">
+            <div class="buyer-seller-info">
+                <div class="info-block">
+                    <h4>买家信息</h4>
+                    <p><i class="fa-solid fa-user"></i> {{ order.user.username }}</p>
+                </div>
+                <div class="info-block">
+                    <h4>所属店铺</h4>
+                    <p><i class="fa-solid fa-store"></i> {{ order.shop.name }}</p>
+                </div>
+                <div class="info-block">
+                    <h4>订单总额</h4>
+                    <p class="amount-display">¥{{ order.total_amount }}</p>
+                </div>
+            </div>
+
+            <div class="action-btns">
+                <button class="btn-detail" onclick="toggleItems(this)"><i class="fa-solid fa-list-ul"></i> 展开商品明细</button>
+
+                {% if order.status == 1 or order.status == 2 %}
+                <form action="{% url 'manager:force_cancel_order' order.id %}" method="POST" style="margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-danger" onclick="return confirm('仲裁警告：确定要强制取消该订单吗？如果是已支付订单，退款将自动原路返回。')">
+                        <i class="fa-solid fa-gavel"></i> 强制取消
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="order-items-drawer">
+            <h4 style="margin-bottom: 15px; color: #475569; border-left: 3px solid #38bdf8; padding-left: 10px;">包含商品</h4>
+            {% for item in order.items.all %}
+            <div class="item-row">
+                <img src="{% if item.sku.image %}{{ item.sku.image.url }}{% else %}{{ item.sku.product.main_image.url }}{% endif %}" class="item-img">
+                <div class="item-info">
+                    <h5>{{ item.sku.product.name }}</h5>
+                    <span>颜色: {{ item.sku.color }} | 尺码: {{ item.sku.size }}</span>
+                </div>
+                <div class="item-price">
+                    ¥{{ item.price }} &times; {{ item.quantity }}
+                </div>
+            </div>
+            {% endfor %}
+            <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #e2e8f0; font-size: 13px; color: #64748b;">
+                <strong>收货地址快照：</strong> {{ order.shipping_address }}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div style="text-align: center; padding: 60px 0; background: white; border-radius: 16px; border: 1px solid #e2e8f0;">
+        <i class="fa-solid fa-receipt" style="font-size: 50px; color: #cbd5e1; margin-bottom: 15px;"></i>
+        <h3 style="color: #475569; margin-bottom: 5px;">暂无符合条件的订单</h3>
+        <p style="color: #94a3b8;">请尝试更换检索关键词或状态筛选条件。</p>
+    </div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleItems(btn) {
+        const card = btn.closest('.order-card');
+        const drawer = card.querySelector('.order-items-drawer');
+        
+        if (drawer.classList.contains('open')) {
+            drawer.classList.remove('open');
+            btn.innerHTML = '<i class="fa-solid fa-list-ul"></i> 展开商品明细';
+        } else {
+            drawer.classList.add('open');
+            btn.innerHTML = '<i class="fa-solid fa-chevron-up"></i> 收起商品明细';
+        }
+    }
+</script>
+{% endblock %}

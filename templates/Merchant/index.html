@@ -1,0 +1,219 @@
+{% extends 'Merchant/base.html' %}
+
+{% block title %}数据看板 - 商家控制台{% endblock %}
+{% block page_title %}经营数据总览 Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ================= 顶部数据卡片网格 ================= */
+    .dashboard-grid {
+        display: grid;
+        /* 【核心修改】：强制将网格设为2列，每列占据 1fr (等宽平分) */
+        grid-template-columns: repeat(2, 1fr);
+        gap: 25px;
+        margin-bottom: 30px;
+    }
+
+    .stat-card {
+        background: white; border-radius: 20px; padding: 25px; display: flex; align-items: center; gap: 20px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.03); transition: transform 0.3s, box-shadow 0.3s; border: 1px solid #e2e8f0;
+    }
+    .stat-card:hover { transform: translateY(-5px); box-shadow: 0 15px 35px rgba(0,0,0,0.06); }
+
+    .icon-box { width: 65px; height: 65px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 28px; color: white; }
+    .bg-blue { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); box-shadow: 0 8px 20px rgba(79, 172, 254, 0.3); }
+    .bg-purple { background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%); box-shadow: 0 8px 20px rgba(168, 85, 247, 0.3); }
+    .bg-orange { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); box-shadow: 0 8px 20px rgba(253, 160, 133, 0.3); }
+    .bg-green { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); box-shadow: 0 8px 20px rgba(67, 233, 123, 0.3); }
+
+    .stat-info h4 { font-size: 14px; color: #a3aed1; font-weight: bold; margin-bottom: 5px; }
+    .stat-info .number { font-size: 28px; font-weight: 900; color: #2b3674; }
+    .text-money { color: #ff6b81 !important; }
+
+    /* ================= 图表网格：双饼图/玫瑰图 ================= */
+    .charts-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr; /* 平分两边 */
+        gap: 25px;
+        margin-bottom: 30px;
+    }
+    .chart-panel {
+        background: white; border-radius: 20px; padding: 25px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.03); border: 1px solid #e2e8f0;
+    }
+
+    /* ================= 底部最新订单表格 ================= */
+    .table-section { background: white; border-radius: 20px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+    .section-header h3 { font-size: 20px; color: #2b3674; font-weight: 800; }
+    .btn-view-all { background: #f4f7fe; color: #4318FF; padding: 8px 15px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: bold; transition: 0.3s; }
+    .btn-view-all:hover { background: #4318FF; color: white; }
+
+    .modern-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .modern-table th { padding: 15px; color: #a3aed1; font-size: 14px; font-weight: bold; border-bottom: 2px solid #f4f7fe; }
+    .modern-table td { padding: 18px 15px; color: #2b3674; font-size: 15px; border-bottom: 1px solid #f4f7fe; vertical-align: middle; }
+
+    .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; display: inline-block; }
+    .status-pending { background: #fff0ed; color: #ff7675; }
+    .status-completed { background: #e8f9f0; color: #00b894; }
+    .status-default { background: #f4f7fe; color: #a3aed1; }
+
+    .empty-state { text-align: center; padding: 40px 0; color: #a3aed1; }
+    .empty-state i { font-size: 50px; margin-bottom: 15px; color: #e0e5f2; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+    <div class="dashboard-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; margin-bottom: 30px;">
+        <div class="stat-card">
+            <div class="icon-box bg-orange"><i class="fa-solid fa-sack-dollar"></i></div>
+            <div class="stat-info">
+                <h4>累计总销售额 (元)</h4>
+                <div class="number text-money">¥ {{ total_revenue|floatformat:"2" }}</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon-box bg-purple"><i class="fa-solid fa-truck-fast"></i></div>
+            <div class="stat-info">
+                <h4>待发货订单</h4>
+                <div class="number">{{ pending_orders_count }}</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon-box bg-blue"><i class="fa-solid fa-clipboard-check"></i></div>
+            <div class="stat-info">
+                <h4>累计订单总数</h4>
+                <div class="number">{{ order_count }}</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="icon-box bg-green"><i class="fa-solid fa-tags"></i></div>
+            <div class="stat-info">
+                <h4>当前在售商品</h4>
+                <div class="number">{{ product_count }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="chart-panel">
+            <div id="categorySalesChart" style="width: 100%; height: 350px;"></div>
+        </div>
+        <div class="chart-panel">
+            <div id="orderStatusChart" style="width: 100%; height: 350px;"></div>
+        </div>
+    </div>
+
+    <div class="table-section">
+        <div class="section-header">
+            <h3><i class="fa-solid fa-clock-rotate-left" style="color: #4318FF; margin-right: 8px;"></i> 最近订单动态</h3>
+            <a href="{% url 'merchant:order_list' %}" class="btn-view-all">查看全部订单 <i class="fa-solid fa-angle-right"></i></a>
+        </div>
+
+        {% if recent_orders %}
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>订单流水号</th>
+                        <th>买家用户</th>
+                        <th>订单金额</th>
+                        <th>当前状态</th>
+                        <th>下单时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in recent_orders %}
+                    <tr>
+                        <td style="font-weight: bold; color: #4318FF;">#{{ order.order_number }}</td>
+                        <td>{{ order.user.username }}</td>
+                        <td style="font-weight: bold;">¥ {{ order.total_amount|floatformat:"2" }}</td>
+                        <td>
+                            {% if order.status == 2 %}
+                                <span class="status-badge status-pending">{{ order.get_status_display }}</span>
+                            {% elif order.status == 4 %}
+                                <span class="status-badge status-completed">{{ order.get_status_display }}</span>
+                            {% else %}
+                                <span class="status-badge status-default">{{ order.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td style="color: #a3aed1; font-size: 13px;">{{ order.created_at|date:"Y-m-d H:i" }}</td>
+                        <td>
+                            <a href="{% url 'merchant:order_list' %}?status={{ order.status }}" style="color: #4318FF; font-weight: bold; text-decoration: none;"><i class="fa-solid fa-arrow-right-to-bracket"></i> 处理订单</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="empty-state">
+                <i class="fa-solid fa-file-invoice"></i>
+                <p>您的店铺才刚刚起步，还没有产生订单记录哦，赶紧去发布商品吧！</p>
+            </div>
+        {% endif %}
+    </div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+<script>
+    // ================= 渲染左侧：类目销售南丁格尔玫瑰图 =================
+    var categoryChart = echarts.init(document.getElementById('categorySalesChart'));
+    var categoryOption = {
+        title: { text: '各商品类目营收贡献', left: 'center', textStyle: { color: '#2b3674', fontSize: 18, fontWeight: 800 } },
+        tooltip: { trigger: 'item', formatter: '{b} : ¥ {c} ({d}%)' },
+        legend: { bottom: '0', left: 'center', textStyle: { color: '#64748b' } },
+        toolbox: { show: true, feature: { saveAsImage: { show: true } } },
+        series: [
+            {
+                name: '销售额',
+                type: 'pie',
+                radius: [25, 120], // 内圆与外圆大小，营造中心为空的环形玫瑰效果
+                center: ['50%', '45%'],
+                roseType: 'radius', // radius 模式：扇形圆心角相同，半径与数据大小成正比
+                itemStyle: { borderRadius: 8 },
+                data: {{ category_sales_data|safe }},
+                color: ['#ff9f43', '#28c76f', '#00cfe8', '#7367f0', '#ea5455', '#ffc107', '#4facfe'] // 年轻化多巴胺配色
+            }
+        ]
+    };
+    categoryChart.setOption(categoryOption);
+
+    // ================= 渲染右侧：订单状态环形图 =================
+    var statusChart = echarts.init(document.getElementById('orderStatusChart'));
+    var statusOption = {
+        title: { text: '订单状态分布', left: 'center', textStyle: { color: '#2b3674', fontSize: 18, fontWeight: 800 } },
+        tooltip: { trigger: 'item', formatter: '{b}: {c} 单 ({d}%)' },
+        legend: { bottom: '0', left: 'center', itemWidth: 12, itemHeight: 12, textStyle: { color: '#64748b' } },
+        color: ['#00f2fe', '#4318FF', '#f59e0b', '#10b981', '#cbd5e1'],
+        series: [
+            {
+                type: 'pie',
+                radius: ['45%', '70%'],
+                center: ['50%', '45%'],
+                avoidLabelOverlap: false,
+                itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+                label: { show: false, position: 'center' },
+                emphasis: {
+                    label: { show: true, fontSize: 18, fontWeight: 'bold' }
+                },
+                labelLine: { show: false },
+                data: {{ order_status_data|safe }}
+            }
+        ]
+    };
+    statusChart.setOption(statusOption);
+
+    // 监听窗口缩放，自适应改变图表大小
+    window.addEventListener('resize', function() {
+        categoryChart.resize();
+        statusChart.resize();
+    });
+</script>
+{% endblock %}
